@@ -1,12 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Menu, Map, ChartNoAxesColumn, Bell, User, LogOut } from "lucide-react";
 import SideBarMenuItem from "../components/SideBarMenuItem";
+import { useQuakeStore } from "../store/useQuakeStore";
 
 export default function Sidebar() {
+  const { setSidebar } = useQuakeStore();
+
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const isMapPage = location.pathname === "/";
+
+  useEffect(() => {
+    setSidebar(collapsed);
+  }, [collapsed]);
 
   return (
     <nav

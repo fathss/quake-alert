@@ -6,7 +6,7 @@ export default function QuakeCard() {
     const [latest, setLatest] = useState<any>(null);
 
     useEffect(() => {
-        axios.get('http://localhost:500/api/earthquake/latest')
+        axios.get('http://localhost:5100/api/earthquake/latest')
             .then(res => setLatest(res.data))
             .catch(err => console.error(err));
     }, []);
