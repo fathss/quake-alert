@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import Navbar from "./layouts/Navbar";
 import Sidebar from "./layouts/Sidebar";
+import AppRoutes from "./AppRoutes";
 
 export default function App() {
   const location = useLocation();
@@ -10,6 +11,9 @@ export default function App() {
     <div className="relative min-h-screen bg-gray-50 font-sans text-[var(--text)]">
       {!hideNavbar && <Navbar />}
       <Sidebar />
+      <main className="ml-64">
+        <AppRoutes />
+      </main>
     </div>
   );
 }

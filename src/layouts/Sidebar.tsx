@@ -6,26 +6,26 @@ import SideBarMenuItem from "../components/SideBarMenuItem";
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
-  const hideNavbar = location.pathname === "/";
+  const isMapPage = location.pathname === "/";
 
   return (
     <nav
-      className={`absolute left-0 bottom-0 z-[90] flex flex-col pt-6 px-3 pb-5 gap-1 backdrop-blur-md ${
-        hideNavbar
+      className={`absolute left-0 bottom-0 z-[90] flex flex-col pt-6 px-3 pb-5 gap-1 ${
+        isMapPage
           ? collapsed
-            ? "top-0 bg-transparent border-r-0 shadow-none rounded-none"
-            : "top-0 bg-glass border-r border-glass-border shadow-md rounded-r-3xl"
-          : "top-16 bg-glass border-r border-glass-border shadow-md"
+            ? "top-0"
+            : "top-0 bg-white border-r border-[var(--border)] shadow-md rounded-r-3xl"
+          : "top-16 bg-white border-r border-[var(--border)] shadow-md"
       } ${collapsed ? "w-18" : "w-64"}`}
     >
       <div
-        className={`flex items-center ${hideNavbar && collapsed ? "justify-center px-1 py-3" : "justify-between px-1 py-3"}`}
+        className={`flex items-center ${isMapPage && collapsed ? "justify-center px-1 py-3" : "justify-between px-1 py-3"}`}
       >
         <button
           onClick={() => setCollapsed((s) => !s)}
           aria-label="Toggle menu"
           className={`p-3 transition-colors ${
-            hideNavbar && collapsed
+            isMapPage && collapsed
               ? "rounded-full bg-white text-gray-600 shadow-md border border-[var(--border)] hover:bg-gray-50"
               : "rounded-full text-gray-600 hover:bg-gray-100"
           }`}
@@ -34,7 +34,7 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {!(hideNavbar && collapsed) && (
+      {!(isMapPage && collapsed) && (
         <>
           <div className="flex flex-col gap-1 mt-2">
             <SideBarMenuItem
