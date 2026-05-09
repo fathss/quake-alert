@@ -1,4 +1,4 @@
-import { create } from 'zustand';
+import { create } from "zustand";
 
 interface QuakeState {
   // State filter gempa (yang sudah ada)
@@ -8,8 +8,13 @@ interface QuakeState {
   // State baru untuk mengatur Panel Notifikasi dan Modal Profil
   isNotifOpen: boolean;
   isProfileOpen: boolean;
+
   setNotifOpen: (isOpen: boolean) => void;
   setProfileOpen: (isOpen: boolean) => void;
+
+  // sidebar
+  isSidebarNotOpen: boolean;
+  setSidebar: (value: boolean) => void;
 }
 
 export const useQuakeStore = create<QuakeState>((set) => ({
@@ -22,4 +27,7 @@ export const useQuakeStore = create<QuakeState>((set) => ({
   isProfileOpen: false,
   setNotifOpen: (isOpen) => set({ isNotifOpen: isOpen }),
   setProfileOpen: (isOpen) => set({ isProfileOpen: isOpen }),
+
+  isSidebarNotOpen: false,
+  setSidebar: (value) => set({ isSidebarNotOpen: value }),
 }));
