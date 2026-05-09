@@ -5,6 +5,9 @@ export default {
     extend: {
       colors: {
         primary: "var(--color-primary)",
+        success: "var(--color-success)",
+        warning: "var(--color-warning)",
+        danger: "var(--color-danger)",
       },
       fontFamily: {
         // Mengatur Inter sebagai font utama (sans)
