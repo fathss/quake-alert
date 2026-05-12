@@ -5,7 +5,7 @@ export default function Navbar() {
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-[var(--border)] bg-white px-6">
+    <header className="fixed top-0 w-full z-[80] h-16 border-b border-gray-200 bg-white px-6">
       <div className="flex h-full items-center justify-between gap-4">
         <div className="flex items-center">
           <span className="text-[20px] font-bold tracking-tight text-[var(--text-h)]">
