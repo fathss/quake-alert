@@ -24,15 +24,25 @@ export default function SideBarMenuItem({
       end={end}
       aria-label={ariaLabel ?? label}
       className={({ isActive }) =>
-        `flex items-center gap-3 p-3 rounded-xl text-sm font-medium transition-colors ${
+        `flex w-full items-center justify-start rounded-xl p-3 text-sm font-medium transition-colors ${
           isActive
             ? "bg-primary text-white"
             : "text-gray-600 hover:bg-gray-100 hover:text-navy"
         }`
       }
     >
-      <Icon size={20} />
-      {!collapsed && <span>{label}</span>}
+      <span
+        className="flex h-5 w-5 shrink-0 items-center justify-center"
+      >
+        <Icon size={20} />
+      </span>
+      <span
+        className={`overflow-hidden whitespace-nowrap transition-all duration-200 ${
+          collapsed ? "max-w-0 opacity-0 ml-0" : "max-w-[180px] opacity-100 ml-3"
+        }`}
+      >
+        {label}
+      </span>
     </NavLink>
   );
 }
