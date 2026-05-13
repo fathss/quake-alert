@@ -109,7 +109,7 @@ export default function LiveMap() {
         const eTime = new Date(endDate).setHours(23, 59, 59, 999);
         matchTime = pastTime >= sTime && pastTime <= eTime;
       } else {
-        matchTime = true; 
+        matchTime = true;
       }
     } else {
       matchTime = diffInHours <= timeLimit;
@@ -154,7 +154,7 @@ export default function LiveMap() {
           ref={mapRef}
         >
           <TileLayer
-            attribution='&copy; <a href="https://carto.com/">Carto</a>'
+            attribution='&copy; <a href="https://carto.com/">Carto</a> | Data source: <a href="https://data.bmkg.go.id/gempabumi/" target="_blank" rel="noreferrer">BMKG</a>'
             url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
 
@@ -171,7 +171,7 @@ export default function LiveMap() {
             const isRecent = (latestQuake && q.id === latestQuake.id) || diffInHours <= timeLimit;
 
             const baseRadius = q.magnitude >= 6 ? 8 : q.magnitude >= 4 ? 6 : 4;
-            const radiusPixels = isRecent ? baseRadius + 2 : baseRadius; 
+            const radiusPixels = isRecent ? baseRadius + 2 : baseRadius;
 
             let rippleClass = "ripple-gray";
             let rippleClass2 = "ripple-gray-2";
@@ -198,7 +198,7 @@ export default function LiveMap() {
                     <div class="sonar-ripple ${rippleClass}" style="background:${color};"></div>
                     <div class="sonar-ripple ${rippleClass2}" style="background:${color};"></div>
                 </div>
-              ` 
+              `
               :
               `
                 <div class="relative flex items-center justify-center" style="opacity: ${dynamicOpacity};">
@@ -342,7 +342,7 @@ export default function LiveMap() {
       {/* LEGENDA PETA */}
       <div className="absolute bottom-6 right-6 z-[1000] p-4 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl border border-gray-100 w-56">
         <h3 className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-4">Skala Magnitudo</h3>
-        
+
         <div className="flex flex-col gap-3.5">
           <div className="flex items-center gap-3.5">
             <div className="w-3.5 h-3.5 rounded-full bg-[#9DA5B4] shadow-inner"></div>
@@ -360,7 +360,7 @@ export default function LiveMap() {
 
         <div className="mt-4 pt-3.5 border-t border-gray-100 flex items-center gap-3.5">
           <div className="w-7 h-7 rounded-full border-[1.5px] border-red-300 bg-red-50/50 flex items-center justify-center shrink-0">
-             <div className="w-1.5 h-1.5 rounded-full bg-red-400/60"></div>
+            <div className="w-1.5 h-1.5 rounded-full bg-red-400/60"></div>
           </div>
           <span className="text-[10px] font-semibold text-gray-500 leading-snug">Estimasi Radius<br/>Guncangan (km)</span>
         </div>
@@ -425,29 +425,29 @@ export default function LiveMap() {
             </div>
           )}
           <div className="p-5">
-            <button 
-            onClick={() => {
-              if (mapRef.current) {
-                // JURUS SMOOTH 1: Menentukan Zoom Level Lokal Kontraks
+            <button
+              onClick={() => {
+                if (mapRef.current) {
+                  // JURUS SMOOTH 1: Menentukan Zoom Level Lokal Kontraks
                 const zoomLevel = latestQuake.magnitude >= 6 ? 7 : latestQuake.magnitude >= 4 ? 9 : 11;
-                
-                // JURUS SMOOTH 2: Seni Parameter map.flyTo()
-                mapRef.current.flyTo(
-                  [latestQuake.lat, latestQuake.lng], // Tujuan: Koordinat
-                  zoomLevel, // Zoom: Ketinggian Lokal (kita buat lebih dalam/detail untuk gempa kecil M2.9 agar context kotanya kelihatan)
-                  {
-                    animate: true, // Wajib ON
-                    duration: 2.0, // Detik: Lama perjalanan. 1.5s - 2.5s adalah 'golden number' agar tidak kaget tapi tidak membosankan.
-                    easeLinearity: 0.1, // Kelenturan: Makin kecil makin lentur dan 'berayun'. 0.1-0.25 adalah area terbaik.
+
+                  // JURUS SMOOTH 2: Seni Parameter map.flyTo()
+                  mapRef.current.flyTo(
+                    [latestQuake.lat, latestQuake.lng], // Tujuan: Koordinat
+                    zoomLevel, // Zoom: Ketinggian Lokal (kita buat lebih dalam/detail untuk gempa kecil M2.9 agar context kotanya kelihatan)
+                    {
+                      animate: true, // Wajib ON
+                      duration: 2.0, // Detik: Lama perjalanan. 1.5s - 2.5s adalah 'golden number' agar tidak kaget tapi tidak membosankan.
+                      easeLinearity: 0.1, // Kelenturan: Makin kecil makin lentur dan 'berayun'. 0.1-0.25 adalah area terbaik.
                     noMoveStart: true // Mencegah konflik visual di awal animasi
                   }
-                );
-              }
-            }}
-            className="w-full bg-[#1C2434] hover:bg-gray-800 text-white text-sm font-bold py-3 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-95"
-          >
-            Lokasi Peta
-          </button>
+                  );
+                }
+              }}
+              className="w-full bg-[#1C2434] hover:bg-gray-800 text-white text-sm font-bold py-3 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-95"
+            >
+              Lokasi Peta
+            </button>
           </div>
         </div>
       )}
