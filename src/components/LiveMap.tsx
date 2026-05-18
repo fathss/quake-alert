@@ -4,8 +4,9 @@ import L from "leaflet";
 import axios from "axios";
 import { useQuakeStore } from "../store/useQuakeStore";
 import "leaflet/dist/leaflet.css";
-import { Bell, User, Activity, Clock } from "lucide-react";
+import { Bell, User, Activity, Clock, X, ChevronUp, ChevronDown, LogOut, Settings, ChevronRight } from "lucide-react";
 import FilterBar from "./FilterBar";
+import { useNavigate } from "react-router-dom";
 
 const sonarStyle = `
   @keyframes pulse-red {
@@ -42,26 +43,25 @@ const sonarStyle = `
     background: transparent !important;
   }
 
-  .sonar-emitter {
-    position: relative;
-    border-radius: 50%;
-    z-index: 10;
+  @keyframes water-ripple {
+    0% { transform: scale(0.6); opacity: 0.9; }
+    100% { transform: scale(4.5); opacity: 0; }
   }
+
   .sonar-ripple {
     position: absolute;
     top: 0; left: 0;
     width: 100%; height: 100%;
     border-radius: 50%;
     will-change: transform, opacity;
+    animation: water-ripple 2s cubic-bezier(0, 0.2, 0.8, 1) infinite;
     z-index: -1;
   }
 
   .ripple-red { animation: pulse-red 1.2s ease-out infinite; }
   .ripple-red-2 { animation: pulse-red 1.2s ease-out infinite; animation-delay: 0.6s; }
-
   .ripple-orange { animation: pulse-orange 2s ease-out infinite; }
   .ripple-orange-2 { animation: pulse-orange 2s ease-out infinite; animation-delay: 1s; }
-
   .ripple-gray { animation: pulse-gray 3s ease-out infinite; }
   .ripple-gray-2 { animation: pulse-gray 3s ease-out infinite; animation-delay: 1.5s; }
 `;
@@ -77,15 +77,87 @@ interface QuakeData {
 }
 
 export default function LiveMap() {
+  const navigate = useNavigate();
+
+  // 1. STATE PETA & FILTER (Asli)
   const [allEarthquakes, setAllEarthquakes] = useState<QuakeData[]>([]);
-  const { minMag, setNotifOpen, setProfileOpen, timeLimit, startDate, endDate } = useQuakeStore();
+  const [latestQuake, setLatestQuake] = useState<QuakeData | null>(null);
+  const [isLatestQuakeOpen, setIsLatestQuakeOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(window.innerWidth > 768);
+  const { minMag, timeLimit, startDate, endDate } = useQuakeStore();
   const mapRef = useRef<L.Map | null>(null);
 
+  // 2. STATE KHUSUS NAVBAR DROPDOWN
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [navAlerts, setNavAlerts] = useState<any[]>([]);
+  const navMenuRef = useRef<HTMLDivElement>(null);
+
+  // 👉 TAMBAHKAN EFFECT INI:
   useEffect(() => {
-    axios
-      .get(`http://localhost:5100/api/earthquake?minMag=0`)
+    function handleClickOutside(event: MouseEvent) {
+      // Jika yang diklik BUKAN bagian dari menu kanan, maka tutup semua pop-up
+      if (navMenuRef.current && !navMenuRef.current.contains(event.target as Node)) {
+        setIsNotifOpen(false);
+        setIsProfileOpen(false);
+      }
+    }
+    // Pasang sensor mousedown ke seluruh layar
+    document.addEventListener("mousedown", handleClickOutside);
+    // Bersihkan sensor saat komponen ditutup
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // 3. FUNGSI HELPER WAKTU (Dinaikkan agar bisa diakses oleh useEffect Notif)
+  const getTimeAgo = (dateString: string) => {
+    const now = new Date();
+    const past = new Date(dateString);
+    const diffMin = Math.round((now.getTime() - past.getTime()) / 60000);
+
+    if (diffMin < 1) return "Baru saja";
+    if (diffMin < 60) return `${diffMin} menit lalu`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} jam lalu`;
+    return `${Math.floor(diffHour / 24)} hari lalu`;
+  };
+
+  // 4. FETCH DATA NAVBAR (Pop-up Notifikasi)
+  useEffect(() => {
+    axios.get("http://localhost:5100/api/earthquake?minMag=0&hours=24")
       .then((res) => {
-        setAllEarthquakes(res.data);
+        const mappedAlerts = res.data.slice(0, 3).map((q: any) => {
+          const isCritical = q.magnitude >= 6.0;
+          const isHigh = q.magnitude >= 5.0 && q.magnitude < 6.0;
+          return {
+            id: q.id,
+            type: isCritical ? "Gempa Besar" : isHigh ? "Getaran Kuat" : "Gempa Sedang",
+            magnitude: q.magnitude,
+            location: q.location,
+            timeAgo: getTimeAgo(q.dateTime),
+            depth: q.depth ?? 10,
+            lat: q.lat,
+            lng: q.lng,
+            severity: isCritical ? "critical" : isHigh ? "high" : "medium",
+            isRead: false,
+          };
+        });
+        setNavAlerts(mappedAlerts);
+      })
+      .catch((err) => console.error("Gagal load notif dropdown:", err));
+  }, []);
+
+  const unreadCount = navAlerts.filter((a) => !a.isRead).length;
+  const handleRemoveNavAlert = (id: number) => setNavAlerts(navAlerts.filter((a) => a.id !== id));
+
+  // 5. FETCH DATA MAP UTAMA
+  useEffect(() => {
+    const fetchAllQuakes = axios.get(`http://localhost:5100/api/earthquake?minMag=0`);
+    const fetchLatestQuake = axios.get(`http://localhost:5100/api/earthquake/latest`);
+
+    Promise.all([fetchAllQuakes, fetchLatestQuake])
+      .then(([allRes, latestRes]) => {
+        setAllEarthquakes(allRes.data);
+        setLatestQuake(latestRes.data);
       })
       .catch((err) => {
         console.error("Gagal mengambil data gempa:", err);
@@ -94,13 +166,11 @@ export default function LiveMap() {
 
   const earthquakes = allEarthquakes.filter((q) => {
     const matchMag = q.magnitude >= minMag;
-
     const pastTime = new Date(q.dateTime).getTime();
     const nowTime = new Date().getTime();
     const diffInHours = (nowTime - pastTime) / (1000 * 60 * 60);
 
     let matchTime = false;
-
     if (timeLimit >= 9999) {
       matchTime = true;
     } else if (timeLimit === -1) {
@@ -114,102 +184,49 @@ export default function LiveMap() {
     } else {
       matchTime = diffInHours <= timeLimit;
     }
-
     return matchMag && matchTime;
   });
 
-  const getColor = (mag: number) => {
-    if (mag >= 6) return "#EF4444";
-    if (mag >= 4) return "#F97316";
-    return "#9DA5B4";
-  };
-
   const todayCount = earthquakes.length;
-  const maxMag =
-    earthquakes.length > 0
-      ? Math.max(...earthquakes.map((q) => q.magnitude))
-      : 0;
-  const latestQuake = earthquakes.length > 0 ? earthquakes[0] : null;
-
-  const getTimeAgo = (dateString: string) => {
-    const now = new Date();
-    const past = new Date(dateString);
-    const diffMin = Math.round((now.getTime() - past.getTime()) / 60000);
-
-    if (diffMin < 60) return `${diffMin} menit lalu`;
-    const diffHour = Math.floor(diffMin / 60);
-    return `${diffHour} jam lalu`;
-  };
+  const maxMag = earthquakes.length > 0 ? Math.max(...earthquakes.map((q) => q.magnitude)) : 0;
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-gray-100 font-sans">
       <style>{sonarStyle}</style>
 
+      {/* MAP CONTAINER */}
       <div className="absolute inset-0 z-0">
-        <MapContainer
-          center={[-2.5, 118]}
-          zoom={5}
-          zoomControl={false}
-          className="w-full h-full"
-          ref={mapRef}
-        >
+        <MapContainer center={[-2.5, 118]} zoom={5} zoomControl={false} className="w-full h-full" ref={mapRef}>
           <TileLayer
-            attribution='&copy; <a href="https://carto.com/">Carto</a> | Data source: <a href="https://data.bmkg.go.id/gempabumi/" target="_blank" rel="noreferrer">BMKG</a>'
+            attribution='&copy; <a href="https://carto.com/">Carto</a> | BMKG'
             url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
 
           {earthquakes.map((q) => {
-            const color = getColor(q.magnitude);
-            const radiusMeters = Math.exp(q.magnitude / 1.2) * 1000;
-
+            const mainColor = "#F94F16";
             const pastTime = new Date(q.dateTime).getTime();
             const nowTime = new Date().getTime();
             const diffInHours = (nowTime - pastTime) / (1000 * 60 * 60);
 
-            const dynamicOpacity = Math.max(0.3, 1 - (diffInHours / 24) * 0.7).toFixed(2);
-
+            const pulseDuration = diffInHours <= 168 ? `${(0.8 + (diffInHours / 168) * 2.2).toFixed(1)}s` : "3s";
+            const dynamicOpacity = Math.max(0.4, 1 - (diffInHours / 24) * 0.6).toFixed(2);
+            const radiusPixels = q.magnitude >= 6 ? 10 : q.magnitude >= 4 ? 7 : 4.5;
+            const radiusMeters = Math.exp(q.magnitude / 1.2) * 1000;
             const isRecent = (latestQuake && q.id === latestQuake.id) || diffInHours <= timeLimit;
-
-            const baseRadius = q.magnitude >= 6 ? 8 : q.magnitude >= 4 ? 6 : 4;
-            const radiusPixels = isRecent ? baseRadius + 2 : baseRadius;
-
-            let rippleClass = "ripple-gray";
-            let rippleClass2 = "ripple-gray-2";
-            if (q.magnitude >= 6) {
-              rippleClass = "ripple-red";
-              rippleClass2 = "ripple-red-2";
-            } else if (q.magnitude >= 4) {
-              rippleClass = "ripple-orange";
-              rippleClass2 = "ripple-orange-2";
-            }
 
             const customIcon = L.divIcon({
               className: "bg-transparent",
-              html: isRecent ? 
-              `
-                <div class="sonar-emitter" style="
-                    width:${radiusPixels * 2}px; 
-                    height:${radiusPixels * 2}px; 
-                    background:${color}; 
-                    border:2px solid rgba(255,255,255,0.9); 
-                    box-shadow: 0 0 12px ${color};
-                    opacity: ${dynamicOpacity};
-                  ">
-                    <div class="sonar-ripple ${rippleClass}" style="background:${color};"></div>
-                    <div class="sonar-ripple ${rippleClass2}" style="background:${color};"></div>
+              html: `
+                <div style="position: relative; width: ${radiusPixels * 2}px; height: ${radiusPixels * 2}px;">
+                  <div style="width: 100%; height: 100%; background: ${mainColor}; border: 1.5px solid white; box-shadow: 0 0 10px ${mainColor}66; border-radius: 50%; position: relative; z-index: 10; opacity: ${dynamicOpacity};">
+                    <div class="sonar-ripple" style="background:${mainColor}; animation-duration: ${pulseDuration};"></div>
+                    <div class="sonar-ripple" style="background:${mainColor}; animation-duration: ${pulseDuration}; animation-delay: ${(parseFloat(pulseDuration)/2)}s;"></div>
+                  </div>
+                  <div style="position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-weight: 900; font-size: 11px; color: ${mainColor}; text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff; opacity: ${dynamicOpacity}; z-index: 20;">
+                    ${q.magnitude.toFixed(1)}
+                  </div>
                 </div>
-              `
-              :
-              `
-                <div class="relative flex items-center justify-center" style="opacity: ${dynamicOpacity};">
-                  <div style="
-                    width:${radiusPixels * 2}px; 
-                    height:${radiusPixels * 2}px; 
-                    background:${color}; 
-                    border:1px solid rgba(255,255,255,0.8); 
-                    border-radius:50%; 
-                  "></div>
-                </div>`,
+              `,
               iconSize: [radiusPixels * 2, radiusPixels * 2],
               iconAnchor: [radiusPixels, radiusPixels],
             });
@@ -217,23 +234,11 @@ export default function LiveMap() {
             return (
               <div key={q.id}>
                 {isRecent && (
-                  <Circle
-                    center={[q.lat, q.lng]}
-                    radius={radiusMeters}
-                    pathOptions={{
-                      color: color,
-                      fillColor: color,
-                      fillOpacity: 0.08,
-                      weight: 1.5,
-                      opacity: 0.3 * Number(dynamicOpacity),
-                    }}
-                  />
+                  <Circle center={[q.lat, q.lng]} radius={radiusMeters} pathOptions={{ color: mainColor, fillColor: mainColor, fillOpacity: 0.08, weight: 1.5, opacity: 0.3 * Number(dynamicOpacity) }} />
                 )}
-
                 <Marker position={[q.lat, q.lng]} icon={customIcon}>
                   <Popup>
-                    <div className="bg-white p-4 font-sans">
-                      {/* Header: Magnitudo & Waktu */}
+                    <div className="bg-white p-3 md:p-4 font-sans">
                       <div className="flex justify-between items-start mb-3 border-b border-gray-100 pb-3">
                         <div>
                           <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Magnitudo</p>
@@ -246,16 +251,10 @@ export default function LiveMap() {
                           <p className="text-[9px] font-medium text-gray-400 mt-0.5">{new Date(q.dateTime).toLocaleTimeString("id-ID", { hour: '2-digit', minute: '2-digit' })} WIB</p>
                         </div>
                       </div>
-
-                      {/* Baris Lokasi */}
                       <div className="flex items-start gap-2.5 mb-3">
                         <div className="mt-0.5 bg-red-50/80 p-1.5 rounded-lg text-red-500 shrink-0 text-xs">📍</div>
-                        <h4 className="text-[#1C2434] font-bold text-xs leading-relaxed pt-0.5">
-                          {q.location}
-                        </h4>
+                        <h4 className="text-[#1C2434] font-bold text-xs leading-relaxed pt-0.5">{q.location}</h4>
                       </div>
-
-                      {/* Grid Kedalaman & Koordinat */}
                       <div className="bg-gray-50 rounded-xl p-3 grid grid-cols-2 gap-3 border border-gray-100">
                         <div>
                           <p className="text-[8px] text-gray-400 font-bold uppercase tracking-widest mb-1">Kedalaman</p>
@@ -263,9 +262,7 @@ export default function LiveMap() {
                         </div>
                         <div>
                           <p className="text-[8px] text-gray-400 font-bold uppercase tracking-widest mb-1">Koordinat</p>
-                          <p className="text-[11px] font-bold text-[#1C2434]">
-                            {q.lat.toFixed(2)}, {q.lng.toFixed(2)}
-                          </p>
+                          <p className="text-[11px] font-bold text-[#1C2434]">{q.lat.toFixed(2)}, {q.lng.toFixed(2)}</p>
                         </div>
                       </div>
                     </div>
@@ -277,174 +274,208 @@ export default function LiveMap() {
         </MapContainer>
       </div>
 
-      <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-6 px-6 py-3 bg-white/80 backdrop-blur-md border border-gray-200 shadow-md rounded-full">
-        <div className="flex items-center gap-2">
-          <Activity className="text-[#1C2434]" size={24} />
-          <h1 className="text-xl font-bold text-[#1C2434] tracking-tight">
-            QuakeAlert
-          </h1>
+      {/* ============================================================== */}
+      {/* HEADER LIVEMAP DENGAN POPUP NOTIFIKASI */}
+      {/* ============================================================== */}
+      <div className="absolute top-4 left-4 right-4 md:top-6 md:left-1/2 md:right-auto md:-translate-x-1/2 z-[60] flex items-center justify-between md:justify-center gap-2 md:gap-6 px-4 md:px-6 h-[46px] md:h-[50px] bg-white/90 backdrop-blur-md border border-gray-200 shadow-md rounded-2xl md:rounded-full">
+        
+        {/* LOGO & JUDUL */}
+        <div className="flex items-center gap-1.5 md:gap-2">
+          <Activity className="text-[#1C2434] w-[18px] h-[18px] md:w-6 md:h-6" />
+          <h1 className="text-[15px] md:text-xl font-bold text-[#1C2434] tracking-tight mt-0.5">QuakeAlert</h1>
         </div>
-        <div className="w-px h-6 bg-gray-300"></div>
-        <span className="text-sm font-medium text-gray-500">
-          Web GIS Monitoring
-        </span>
-        <div className="flex gap-4 ml-4 border-l border-gray-300 pl-4">
-          <button
-            onClick={() => setNotifOpen(true)}
-            className="text-gray-600 hover:text-[#1C2434] relative"
-          >
-            <Bell size={20} />
-          </button>
-          <button
-            onClick={() => setProfileOpen(true)}
-            className="text-gray-600 hover:text-[#1C2434]"
-          >
-            <User size={20} />
-          </button>
+        
+        <div className="hidden md:block w-px h-6 bg-gray-300"></div>
+        <span className="hidden md:inline-block text-sm font-medium text-gray-500">Web GIS Monitoring</span>
+        
+        {/* ===================== MENU KANAN ===================== */}
+        <div ref={navMenuRef} className="flex items-center gap-1 md:gap-3 md:ml-4 md:border-l md:border-gray-300 md:pl-4 relative">
+          
+          {/* PEMBUNGKUS LONCENG & DROPDOWN */}
+          <div className="relative">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsNotifOpen(!isNotifOpen);
+                setIsProfileOpen(false);
+              }}
+              className={`relative p-1.5 md:p-2 rounded-full transition-colors ${
+                isNotifOpen ? "bg-red-50 text-red-600" : "text-gray-600 hover:text-[#1C2434] hover:bg-gray-100"
+              }`}
+            >
+              <Bell className="w-[18px] h-[18px] md:w-5 md:h-5" />
+              {unreadCount > 0 && <span className="absolute right-1.5 top-1.5 md:right-2 md:top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"></span>}
+            </button>
+
+            {/* POPUP NOTIFIKASI (SOLUSI FIXED UNTUK HP, ABSOLUTE UNTUK LAPTOP) */}
+            {isNotifOpen && (
+              // PERBAIKAN: fixed top-[75px] left-4 right-4 untuk layar HP.
+              <div className="fixed top-[75px] left-4 right-4 w-auto sm:absolute sm:top-[45px] sm:left-auto sm:right-0 md:-right-12 sm:w-[360px] md:w-[420px] overflow-hidden rounded-3xl border border-gray-200 bg-[#f8fafc] shadow-2xl flex flex-col max-h-[80vh] z-[9999] animate-in fade-in slide-in-from-top-4 duration-200 cursor-default text-left">
+                
+                <div className="px-5 py-4 border-b border-gray-200 bg-white flex justify-between items-center z-10 sticky top-0">
+                  <h3 className="font-bold text-[#1C2434] text-sm tracking-wide">Peringatan Terbaru</h3>
+                  {unreadCount > 0 && <span className="text-[10px] font-bold bg-red-100 text-red-600 px-2.5 py-1 rounded-lg">{unreadCount} Baru</span>}
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-3">
+                  {navAlerts.length === 0 ? (
+                    <div className="py-8 text-center text-gray-400 text-sm font-medium">Kondisi saat ini terpantau aman.</div>
+                  ) : (
+                    navAlerts.map((alert) => (
+                      <div key={alert.id} className="w-full bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col p-3 transition-all hover:shadow-md text-left">
+                        
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className={`text-[10px] font-bold px-2 py-1 rounded-md shrink-0 ${alert.magnitude >= 6 ? "bg-red-100 text-red-700" : alert.magnitude >= 5 ? "bg-orange-100 text-orange-700" : "bg-gray-100 text-[#1C2434]"}`}>
+                              M {alert.magnitude.toFixed(1)}
+                            </span>
+                            <span className="text-[10px] text-gray-500 font-medium truncate">
+                              {alert.timeAgo}
+                            </span>
+                          </div>
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); handleRemoveNavAlert(alert.id); }} 
+                            className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors shrink-0"
+                          >
+                            <X size={14} strokeWidth={3} />
+                          </button>
+                        </div>
+
+                        <h3 className="text-sm font-bold text-[#1C2434] mb-1.5 line-clamp-1">{alert.type}</h3>
+
+                        <div className="flex items-start gap-1.5 mb-2.5">
+                          <span className="text-gray-400 shrink-0 text-xs mt-0.5">📍</span>
+                          <p className="text-[11px] text-gray-500 font-medium leading-snug line-clamp-2">{alert.location}</p>
+                        </div>
+
+                        <div className="flex items-center justify-between bg-gray-50 rounded-lg p-2 mb-2">
+                          <span className="text-[10px] text-gray-500">Kedalaman Pusat Gempa</span>
+                          <span className="text-[10px] font-bold text-[#1C2434]">{alert.depth} km</span>
+                        </div>
+                        
+                        {alert.magnitude >= 6 && (
+                          <div className="mb-2 bg-red-50 border border-red-100 text-red-600 text-[10px] font-bold py-1.5 px-2 rounded-lg flex items-center gap-1.5">
+                            <span className="animate-pulse">⚠️</span> Potensi Tsunami Diterbitkan
+                          </div>
+                        )}
+                        
+                        <button 
+                          onClick={() => navigate("/notifikasi")} 
+                          className="w-full bg-white hover:bg-gray-50 text-[#1C2434] text-xs font-bold py-2 rounded-lg border border-gray-200 transition-colors"
+                        >
+                          Lihat Detail Notifikasi
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="p-3 border-t border-gray-200 bg-white">
+                  <button onClick={() => navigate("/notifikasi")} className="w-full py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors">
+                    Buka Pusat Peringatan <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          {/* PEMBUNGKUS PROFIL */}
+          <div className="relative">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsProfileOpen(!isProfileOpen);
+                setIsNotifOpen(false);
+              }}
+              className={`p-1.5 md:p-2 rounded-full transition-colors ${
+                isProfileOpen ? "bg-gray-100 text-[#1C2434]" : "text-gray-600 hover:text-[#1C2434] hover:bg-gray-100"
+              }`}
+            >
+              <User className="w-[18px] h-[18px] md:w-5 md:h-5" />
+            </button>
+
+            {/* POPUP PROFIL (Diperbaiki juga agar tidak terpotong di HP) */}
+            {isProfileOpen && (
+              <div className="fixed top-[75px] right-4 w-[200px] sm:absolute sm:top-[45px] sm:right-0 sm:w-52 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-[9999] animate-in fade-in slide-in-from-top-4 duration-200 text-left">
+                <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
+                  <User size={18} className="text-gray-400" /> Profile
+                </button>
+                <button className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
+                  <Settings size={18} className="text-gray-400" /> Settings
+                </button>
+                <div className="h-px w-full bg-gray-100"></div>
+                <button className="flex w-full items-center gap-3 px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50">
+                  <LogOut size={18} className="text-red-500" /> Logout
+                </button>
+              </div>
+            )}
+          </div>
+
         </div>
       </div>
 
-      <div className="absolute top-6 right-6 z-10 px-4 py-2 bg-white rounded-full shadow-md flex items-center gap-2 border border-gray-100">
-        <span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse"></span>
-        <span className="text-sm font-bold text-gray-700">LIVE</span>
-      </div>
 
-      <div className="absolute bottom-6 left-6 z-10 flex flex-col gap-3">
-        <div className="flex items-center gap-4 px-5 py-3 bg-white/90 backdrop-blur-md border border-gray-100 rounded-2xl shadow-md">
-          <div className="text-red-500 bg-red-50 p-2 rounded-lg">
-            <Activity size={24} />
+
+      {/* WIDGET STATISTIK */}
+      <div className="absolute bottom-24 left-4 md:bottom-6 md:left-6 z-[60] flex flex-col items-start gap-3">
+        <div className={`flex flex-col gap-3 transition-all duration-300 origin-bottom-left ${isStatsOpen ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-4 pointer-events-none"}`}>
+          <div className="flex items-center gap-3 px-4 py-2.5 bg-white/95 backdrop-blur-md border border-gray-100 rounded-2xl shadow-xl">
+            <div className="text-red-500 bg-red-50 p-1.5 rounded-lg shrink-0"><Activity size={18} /></div>
+            <div><h2 className="text-lg font-black text-[#1C2434] leading-none">{todayCount}</h2><p className="text-[10px] text-gray-500 font-bold uppercase mt-0.5">Total Gempa</p></div>
           </div>
-          <div>
-            <h2 className="text-2xl font-bold text-[#1C2434] leading-none">
-              {todayCount}
-            </h2>
-            <p className="text-[11px] text-gray-500 font-medium uppercase mt-1">
-              total gempa
-            </p>
+          <div className="flex items-center gap-3 px-4 py-2.5 bg-white/95 backdrop-blur-md border border-gray-100 rounded-2xl shadow-xl">
+            <div className="text-blue-500 bg-blue-50 p-1.5 rounded-lg shrink-0"><Clock size={18} /></div>
+            <div><h2 className="text-lg font-black text-[#1C2434] leading-none">{maxMag.toFixed(1)}</h2><p className="text-[10px] text-gray-500 font-bold uppercase mt-0.5">Magnitudo Max</p></div>
           </div>
         </div>
-        <div className="flex items-center gap-4 px-5 py-3 bg-white/90 backdrop-blur-md border border-gray-100 rounded-2xl shadow-md">
-          <div className="text-blue-500 bg-blue-50 p-2 rounded-lg">
-            <Clock size={24} />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-[#1C2434] leading-none">
-              {maxMag.toFixed(1)}
-            </h2>
-            <p className="text-[11px] text-gray-500 font-medium uppercase mt-1">
-              Magnitudo max
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* LEGENDA PETA */}
-      {/* LEGENDA PETA */}
-      <div className="absolute bottom-6 right-6 z-[1000] p-4 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl border border-gray-100 w-56">
-        <h3 className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-4">Skala Magnitudo</h3>
-
-        <div className="flex flex-col gap-3.5">
-          <div className="flex items-center gap-3.5">
-            <div className="w-3.5 h-3.5 rounded-full bg-[#9DA5B4] shadow-inner"></div>
-            <span className="text-xs font-bold text-[#1C2434]">{'< 4.0'} <span className="text-gray-400 font-medium ml-1">(Minor)</span></span>
-          </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-4 h-4 rounded-full bg-[#F97316] shadow-sm"></div>
-            <span className="text-xs font-bold text-[#1C2434]">4.0 - 5.9 <span className="text-gray-400 font-medium ml-1">(Moderat)</span></span>
-          </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-5 h-5 rounded-full bg-[#EF4444] shadow-md border-2 border-white ring-2 ring-red-100"></div>
-            <span className="text-xs font-bold text-[#1C2434]">{'≥ 6.0'} <span className="text-red-400 font-bold ml-1">(Kritis)</span></span>
-          </div>
-        </div>
-
-        <div className="mt-4 pt-3.5 border-t border-gray-100 flex items-center gap-3.5">
-          <div className="w-7 h-7 rounded-full border-[1.5px] border-red-300 bg-red-50/50 flex items-center justify-center shrink-0">
-            <div className="w-1.5 h-1.5 rounded-full bg-red-400/60"></div>
-          </div>
-          <span className="text-[10px] font-semibold text-gray-500 leading-snug">Estimasi Radius<br/>Guncangan (km)</span>
-        </div>
+        <button onClick={() => setIsStatsOpen(!isStatsOpen)} className="bg-white/95 backdrop-blur-md border border-gray-200 shadow-md rounded-full px-4 py-2.5 flex items-center gap-2 text-[#1C2434] hover:bg-gray-50 transition-all active:scale-95">
+          <Activity size={16} className="text-red-500" /><span className="text-xs font-bold tracking-wide">Statistik</span>
+          {isStatsOpen ? <ChevronDown size={14} className="text-gray-400 ml-1" /> : <ChevronUp size={14} className="text-gray-400 ml-1" />}
+        </button>
       </div>
 
       <FilterBar />
 
-      {latestQuake && (
-        <div className="absolute top-24 right-6 z-10 w-80 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden">
-          <div className="flex justify-between items-center px-5 pt-5 pb-2">
-            <h3 className="font-bold text-[#1C2434] text-sm tracking-wide">
-              Gempa Terkini
-            </h3>
-            <span
-              className={`text-[10px] font-bold px-2 py-1 rounded-md ${
-                latestQuake.magnitude >= 6
-                  ? "bg-red-100 text-red-600"
-                  : latestQuake.magnitude >= 4
-                    ? "bg-orange-100 text-orange-600"
-                    : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              M {latestQuake.magnitude.toFixed(1)}
-            </span>
+      {!isLatestQuakeOpen && latestQuake && (
+        <button onClick={() => setIsLatestQuakeOpen(true)} className="absolute top-[80px] md:top-24 right-4 md:right-6 z-[50] bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-full shadow-lg border border-gray-100 flex items-center gap-2 font-bold text-[#1C2434] text-xs transition-all hover:bg-gray-50 active:scale-95 animate-in fade-in zoom-in duration-200">
+          <span className="text-red-500 animate-pulse text-sm">🚨</span> Info Terkini
+        </button>
+      )}
+
+      {/* KARTU GEMPA TERKINI */}
+      {isLatestQuakeOpen && latestQuake && (
+        <div className="absolute top-[72px] md:top-24 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-auto md:right-6 z-[50] w-[calc(100%-2rem)] md:w-80 bg-white/95 backdrop-blur-md rounded-2xl md:rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="flex justify-between items-center px-4 md:px-5 pt-4 md:pt-5 pb-2">
+            <h3 className="font-bold text-[#1C2434] text-sm tracking-wide">Gempa Terkini</h3>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-gray-100 text-[#1C2434] border border-gray-200">M {latestQuake.magnitude.toFixed(1)}</span>
+              <button onClick={() => setIsLatestQuakeOpen(false)} className="w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-red-500 rounded-full transition-colors"><X size={14} strokeWidth={3} /></button>
+            </div>
           </div>
-          <div className="flex items-center gap-5 px-5 py-3">
-            <div
-              className={`w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold text-white shadow-lg shrink-0 ${
-                latestQuake.magnitude >= 6
-                  ? "bg-[#EF4444] shadow-red-500/40"
-                  : latestQuake.magnitude >= 4
-                    ? "bg-[#F97316] shadow-orange-500/40"
-                    : "bg-[#9DA5B4] shadow-gray-500/40"
-              }`}
-            >
+          <div className="flex items-center gap-4 md:gap-5 px-4 md:px-5 py-2 md:py-3">
+            <div className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center text-2xl md:text-3xl font-black text-white shadow-xl shrink-0 bg-[#1C2434] shadow-[#1C2434]/30 ring-4 ring-gray-50">
               {latestQuake.magnitude.toFixed(1)}
             </div>
             <div className="flex flex-col gap-1.5">
-              <p className="text-xs text-[#1C2434]">
-                <span className="text-gray-400 inline-block w-20">
-                  Kedalaman:
-                </span>
-                <span className="font-bold">{latestQuake.depth} km</span>
-              </p>
-              <p className="text-xs text-[#1C2434]">
-                <span className="text-gray-400 inline-block w-20">Waktu:</span>
-                <span className="font-bold">
-                  {getTimeAgo(latestQuake.dateTime)}
-                </span>
-              </p>
+              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Kedalaman:</span><span className="font-bold">{latestQuake.depth} km</span></p>
+              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Waktu:</span><span className="font-bold">{getTimeAgo(latestQuake.dateTime)}</span></p>
             </div>
           </div>
-          <div className="px-5 py-2 flex items-start gap-2">
-            <span className="text-gray-400 text-sm mt-0.5">📍</span>
-            <p className="text-xs text-gray-500 font-medium leading-relaxed">
-              {latestQuake.location}
-            </p>
+          <div className="px-4 md:px-5 py-2 flex items-start gap-2">
+            <span className="text-gray-400 text-sm mt-0.5">📍</span><p className="text-[11px] md:text-xs text-gray-500 font-medium leading-relaxed line-clamp-2">{latestQuake.location}</p>
           </div>
           {latestQuake.magnitude >= 6 && (
-            <div className="mx-5 mt-2 bg-red-50 border border-red-100 text-red-600 text-xs font-bold py-2.5 px-3 rounded-xl flex items-center gap-2">
-              <span className="text-sm">⚠️</span> Peringatan Tsunami Diterbitkan
-            </div>
+            <div className="mx-4 md:mx-5 mt-2 bg-red-50 border border-red-100 text-red-600 text-[10px] md:text-xs font-bold py-2 md:py-2.5 px-3 rounded-xl flex items-center gap-2"><span className="text-xs md:text-sm">⚠️</span> Peringatan Tsunami Diterbitkan</div>
           )}
-          <div className="p-5">
+          <div className="p-4 md:p-5">
             <button
               onClick={() => {
                 if (mapRef.current) {
-                  // JURUS SMOOTH 1: Menentukan Zoom Level Lokal Kontraks
-                const zoomLevel = latestQuake.magnitude >= 6 ? 7 : latestQuake.magnitude >= 4 ? 9 : 11;
-
-                  // JURUS SMOOTH 2: Seni Parameter map.flyTo()
-                  mapRef.current.flyTo(
-                    [latestQuake.lat, latestQuake.lng], // Tujuan: Koordinat
-                    zoomLevel, // Zoom: Ketinggian Lokal (kita buat lebih dalam/detail untuk gempa kecil M2.9 agar context kotanya kelihatan)
-                    {
-                      animate: true, // Wajib ON
-                      duration: 2.0, // Detik: Lama perjalanan. 1.5s - 2.5s adalah 'golden number' agar tidak kaget tapi tidak membosankan.
-                      easeLinearity: 0.1, // Kelenturan: Makin kecil makin lentur dan 'berayun'. 0.1-0.25 adalah area terbaik.
-                    noMoveStart: true // Mencegah konflik visual di awal animasi
-                  }
-                  );
+                  const zoomLevel = latestQuake.magnitude >= 6 ? 7 : latestQuake.magnitude >= 4 ? 9 : 11;
+                  mapRef.current.flyTo([latestQuake.lat, latestQuake.lng], zoomLevel, { animate: true, duration: 2.0, easeLinearity: 0.1, noMoveStart: true });
                 }
               }}
-              className="w-full bg-[#1C2434] hover:bg-gray-800 text-white text-sm font-bold py-3 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-95"
+              className="w-full bg-[#1C2434] hover:bg-gray-800 text-white text-[11px] md:text-sm font-bold py-2.5 md:py-3 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-95"
             >
               Lokasi Peta
             </button>

@@ -2,188 +2,65 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Activity, AlertTriangle, Waves, MapPin, TrendingUp, TrendingDown } from "lucide-react";
+import { Activity, AlertTriangle, Waves, MapPin, TrendingUp, TrendingDown, Loader2, Globe2, CalendarDays } from "lucide-react";
+import { MapContainer, TileLayer, CircleMarker } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
 
-interface StatCard {
-  total: number;
-  bigQuakes: number;
-  avgMagnitude: number;
-  affectedAreas: number;
-  totalDelta: number;
-  bigQuakesDelta: number;
-  avgMagDelta: number;
-  affectedAreasDelta: number;
-}
-
-interface HotspotRow {
-  rank: number;
-  wilayah: string;
-  kejadian: number;
-  level: "Ekstrem" | "Tinggi" | "Sedang" | "Normal";
-}
-
-interface YearlyData {
-  year: string;
-  count: number;
-}
-
-interface MonthlyData {
-  month: string;
-  count: number;
-}
-
-interface MagnitudeYearly {
-  year: string;
-  avg: number;
-  peak: number;
-}
-
-interface MagSummary {
-  globalAvg: number;
-  globalAvgDelta: number;
-  peakMag: number;
-  peakLocation: string;
-  peakYear: string;
-  scaleBelow4: number;
-  scale4to6: number;
-  scaleAbove6: number;
-}
-
-const dummy_stat: StatCard = {
-  total: 11247,
-  bigQuakes: 342,
-  avgMagnitude: 3.8,
-  affectedAreas: 34,
-  totalDelta: 12,
-  bigQuakesDelta: -3,
-  avgMagDelta: 0.2,
-  affectedAreasDelta: 8,
-};
-
-const dummy_hotspots: HotspotRow[] = [
-  { rank: 1, wilayah: "Sumatera Barat", kejadian: 2841, level: "Ekstrem" },
-  { rank: 2, wilayah: "Maluku", kejadian: 2194, level: "Ekstrem" },
-  { rank: 3, wilayah: "Aceh", kejadian: 1876, level: "Tinggi" },
-  { rank: 4, wilayah: "Papua Barat", kejadian: 1543, level: "Tinggi" },
-  { rank: 5, wilayah: "NTB / NTT", kejadian: 1312, level: "Sedang" },
-  { rank: 6, wilayah: "Sulawesi", kejadian: 1089, level: "Sedang" },
-  { rank: 7, wilayah: "Jawa", kejadian: 985, level: "Normal" },
-];
-
-const dummy_yearly: YearlyData[] = [
-  { year: "2010", count: 8900 },
-  { year: "2011", count: 9200 },
-  { year: "2012", count: 9500 },
-  { year: "2013", count: 10100 },
-  { year: "2014", count: 10400 },
-  { year: "2015", count: 10800 },
-  { year: "2016", count: 12500 },
-  { year: "2017", count: 13100 },
-  { year: "2018", count: 12800 },
-  { year: "2019", count: 11200 },
-  { year: "2020", count: 10900 },
-  { year: "2021", count: 11600 },
-  { year: "2022", count: 10800 },
-  { year: "2023", count: 10500 },
-  { year: "2024", count: 11247 },
-  { year: "2025", count: 12344 },
-];
-
-const dummy_monthly: MonthlyData[] = [
-  { month: "Jan", count: 820 },
-  { month: "Feb", count: 790 },
-  { month: "Mar", count: 870 },
-  { month: "Apr", count: 910 },
-  { month: "Mei", count: 960 },
-  { month: "Jun", count: 890 },
-  { month: "Jul", count: 930 },
-  { month: "Ags", count: 1100 },
-  { month: "Sep", count: 880 },
-  { month: "Okt", count: 850 },
-  { month: "Nov", count: 810 },
-  { month: "Des", count: 700 },
-];
-
-const dummy_magYearly: MagnitudeYearly[] = [
-  { year: "2010", avg: 3.7, peak: 7.2 },
-  { year: "2011", avg: 3.8, peak: 7.4 },
-  { year: "2012", avg: 3.6, peak: 7.0 },
-  { year: "2013", avg: 3.7, peak: 7.1 },
-  { year: "2014", avg: 3.8, peak: 6.9 },
-  { year: "2015", avg: 3.9, peak: 7.8 },
-  { year: "2016", avg: 3.8, peak: 7.3 },
-  { year: "2017", avg: 3.7, peak: 7.2 },
-  { year: "2018", avg: 3.8, peak: 7.4 },
-  { year: "2019", avg: 3.9, peak: 7.1 },
-  { year: "2020", avg: 3.8, peak: 6.8 },
-  { year: "2021", avg: 3.9, peak: 7.0 },
-  { year: "2022", avg: 3.8, peak: 7.2 },
-  { year: "2023", avg: 3.9, peak: 7.0 },
-  { year: "2024", avg: 3.9, peak: 7.1 },
-  { year: "2025", avg: 3.9, peak: 7.0 }, 
-];
-
-const dummy_magSummary: MagSummary = {
-  globalAvg: 3.9,
-  globalAvgDelta: 0.2,
-  peakMag: 7.8,
-  peakLocation: "Aceh Barat",
-  peakYear: "2015",
-  scaleBelow4: 72,
-  scale4to6: 21,
-  scaleAbove6: 7,
-};
+// --- INTERFACES ---
+interface HotspotRow { rank: number; wilayah: string; kejadian: number; level: "Ekstrem" | "Tinggi" | "Sedang" | "Normal"; }
 
 const LEVEL_STYLE: Record<HotspotRow["level"], string> = {
-  Ekstrem: "bg-red-100 text-red-700",
-  Tinggi: "bg-orange-100 text-orange-600",
-  Sedang: "bg-yellow-100 text-yellow-700",
-  Normal: "bg-gray-100 text-gray-500",
+  Ekstrem: "bg-red-100 text-red-700", Tinggi: "bg-orange-100 text-orange-600",
+  Sedang: "bg-yellow-100 text-yellow-700", Normal: "bg-gray-100 text-gray-500",
 };
 
-const YEARS = ["2021", "2022", "2023", "2024", "2025"];
+// KOMPONEN OVERLAY LOADER (Untuk menutupi grafik/peta saat loading)
+const CardOverlayLoader = ({ isLoading }: { isLoading: boolean }) => {
+  if (!isLoading) return null;
+  return (
+    <div className="absolute inset-0 z-[2000] bg-white/60 backdrop-blur-sm flex flex-col items-center justify-center rounded-2xl animate-in fade-in duration-200">
+      <Loader2 className="w-8 h-8 text-[#1B2A4A] animate-spin" />
+    </div>
+  );
+};
 
 function DeltaBadge({ value }: { value: number }) {
   const positive = value >= 0;
   return (
-    <span
-      className={`flex items-center gap-0.5 text-xs font-semibold px-1.5 py-0.5 rounded-md ${
-        positive
-          ? "text-emerald-700 bg-emerald-50"
-          : "text-red-600 bg-red-50"
-      }`}
-    >
-      {positive ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
-      {positive ? "▲" : "▼"} {Math.abs(value)}%
+    <span className={`flex items-center gap-0.5 text-[10px] md:text-xs font-semibold px-1.5 py-0.5 rounded-md ${
+      positive ? "text-emerald-700 bg-emerald-50" : "text-red-600 bg-red-50"
+    }`}>
+      {positive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+      {positive ? "▲" : "▼"} {Math.abs(value).toFixed(1)}%
     </span>
   );
 }
 
-interface StatCardProps {
-  icon: React.ReactNode;
-  iconBg: string;
-  label: string;
-  value: string | number;
-  delta: number;
-}
-
-function StatCardItem({ icon, iconBg, label, value, delta }: StatCardProps) {
+// KOMPONEN STAT CARD DENGAN SKELETON
+function StatCardItem({ icon, iconBg, label, value, delta, isLoading }: { icon: React.ReactNode; iconBg: string; label: string; value: string | number; delta: number; isLoading: boolean; }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col gap-2 md:gap-3">
       <div className="flex items-start justify-between">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconBg}`}>
-          {icon}
-        </div>
-        <DeltaBadge value={delta} />
+        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>{icon}</div>
+        {isLoading ? (
+          <div className="h-5 w-12 bg-gray-100 rounded animate-pulse" />
+        ) : (
+          delta !== undefined && <DeltaBadge value={delta} />
+        )}
       </div>
       <div>
-        <p className="text-2xl font-bold text-[#1B2A4A] leading-tight">{value}</p>
-        <p className="text-xs text-gray-400 mt-1">{label}</p>
+        {isLoading ? (
+          <div className="h-8 w-24 bg-gray-200 rounded animate-pulse mt-1" />
+        ) : (
+          <p className="text-xl md:text-2xl font-bold text-[#1B2A4A] leading-tight mt-1">{value}</p>
+        )}
+        <p className="text-[10px] md:text-xs text-gray-400 mt-1 md:mt-1.5 leading-snug line-clamp-2">{label}</p>
       </div>
     </div>
   );
 }
 
+// --- Tooltips ---
 const CustomBarTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
@@ -195,16 +72,13 @@ const CustomBarTooltip = ({ active, payload, label }: any) => {
   }
   return null;
 };
-
 const CustomLineTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-white border border-gray-100 shadow-lg px-3 py-2 rounded-xl text-sm">
         <p className="font-semibold text-[#1B2A4A] mb-1">{label}</p>
         {payload.map((p: any) => (
-          <p key={p.dataKey} style={{ color: p.color }}>
-            {p.name}: {p.value}
-          </p>
+          <p key={p.dataKey} style={{ color: p.color }}>{p.name}: {p.value}</p>
         ))}
       </div>
     );
@@ -214,337 +88,271 @@ const CustomLineTooltip = ({ active, payload, label }: any) => {
 
 export default function Analisis() {
   const navigate = useNavigate();
-  const [activeYear, setActiveYear] = useState("2024");
-  const [stat, setStat] = useState<StatCard>(dummy_stat);
-  const [hotspots, setHotspots] = useState<HotspotRow[]>(dummy_hotspots);
-  const [yearlyData, setYearlyData] = useState<YearlyData[]>(dummy_yearly);
-  const [monthlyData, setMonthlyData] = useState<MonthlyData[]>(dummy_monthly);
-  const [magYearly, setMagYearly] = useState<MagnitudeYearly[]>(dummy_magYearly);
-  const [magSummary, setMagSummary] = useState<MagSummary>(dummy_magSummary);
-  const [loading, setLoading] = useState(false);
+  const [activeYear, setActiveYear] = useState(new Date().getFullYear().toString()); 
+  const [dataAnalitik, setDataAnalitik] = useState<any>(null);
+  const [mapData, setMapData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true); // Default true agar skeleton muncul pertama kali
 
-  const highlightYear = dummy_yearly.find((d) => d.year === activeYear);
+  // FETCH DATA
+  useEffect(() => {
+    setLoading(true);
+    const fetchSummary = axios.get(`http://localhost:5100/api/earthquake/summary?year=${activeYear}`);
+    const fetchMap = axios.get(`http://localhost:5100/api/earthquake?minMag=0&year=${activeYear}`);
+
+    Promise.all([fetchSummary, fetchMap])
+      .then(([summaryRes, mapRes]) => {
+        setDataAnalitik(summaryRes.data);
+        setMapData(mapRes.data);
+      })
+      .catch((err) => {
+        console.error("Gagal mengambil data:", err);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [activeYear]);
+
+  // PENANGANAN DATA KOSONG (Fallback) AGAR REACT TIDAK CRASH SAAT PERTAMA RENDER
+  const stat = dataAnalitik?.stat || { total: 0, bigQuakes: 0, avgMagnitude: 0, affectedAreas: 0, totalDelta: 0, bigQuakesDelta: 0, avgMagDelta: 0, affectedAreasDelta: 0 };
+  const magSummary = dataAnalitik?.magSummary || { globalAvg: 0, peakMag: 0, peakLocation: "-", peakYear: "-", scaleBelow4: 0, scale4to6: 0, scaleAbove6: 0 };
+  const yearlyData = dataAnalitik?.yearlyData || [];
+  const magYearly = dataAnalitik?.magYearly || [];
+  const monthlyData = dataAnalitik?.monthlyData || [];
+  const hotspots = dataAnalitik?.hotspots || [];
+  const dynamicYears = yearlyData.length > 0 ? yearlyData.map((d: any) => d.year).reverse() : [activeYear];
 
   return (
-    <div className="mx-auto max-w-7xl p-6 sm:p-8 pb-12 min-h-screen">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pb-20 md:pb-12 min-h-screen pt-20 md:pt-8 font-sans bg-gray-50/50">
 
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1B2A4A] mb-1">Dashboard Analitik</h1>
-          <p className="text-xs text-gray-400 flex items-center gap-1">
-            <button
-              onClick={() => navigate("/")}
-              className="hover:text-[#1B2A4A] transition-colors underline underline-offset-2"
-            >
-              QuakeAlert
-            </button>
-            <span>›</span>
-            <span className="font-bold text-[#1B2A4A]">Dashboard Analitik</span>          
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 bg-white border border-gray-100 rounded-xl px-1 py-1 shadow-sm">
-          {YEARS.map((y) => (
-            <button
-              key={y}
-              onClick={() => setActiveYear(y)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                activeYear === y
-                  ? "bg-[#1B2A4A] text-white shadow"
-                  : "text-gray-400 hover:text-[#1B2A4A]"
-              }`}
-            >
-              {y}
-            </button>
-          ))}
-        </div>
+      {/* ========================================================= */}
+      {/* HEADER UTAMA */}
+      {/* ========================================================= */}
+      <div className="mb-8">
+        <h1 className="text-2xl md:text-3xl font-black text-[#1B2A4A] tracking-tight mb-1">Pusat Analisis Data</h1>
+        <p className="text-xs text-gray-500 flex items-center gap-1.5 font-medium">
+          <button onClick={() => navigate("/")} className="hover:text-[#1B2A4A] transition-colors underline underline-offset-4">QuakeAlert</button>
+          <span>/</span>
+          <span className="font-bold text-[#1B2A4A]">Analisis</span>          
+        </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCardItem
-          icon={<Activity size={18} className="text-rose-500" />}
-          iconBg="bg-rose-50"
-          label="Total Gempa Tahun Ini"
-          value={stat.total.toLocaleString()}
-          delta={stat.totalDelta}
-        />
-        <StatCardItem
-          icon={<AlertTriangle size={18} className="text-orange-500" />}
-          iconBg="bg-orange-50"
-          label="Gempa M ≥ 5.0"
-          value={stat.bigQuakes}
-          delta={stat.bigQuakesDelta}
-        />
-        <StatCardItem
-          icon={<Waves size={18} className="text-blue-500" />}
-          iconBg="bg-blue-50"
-          label="Rata-rata Magnitudo"
-          value={stat.avgMagnitude}
-          delta={stat.avgMagDelta}
-        />
-        <StatCardItem
-          icon={<MapPin size={18} className="text-teal-500" />}
-          iconBg="bg-teal-50"
-          label="Wilayah Terdampak"
-          value={stat.affectedAreas}
-          delta={stat.affectedAreasDelta}
-        />
-      </div>
-
-      <div className="mb-2">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-1 h-5 bg-[#1B2A4A] rounded-full" />
-          <p className="text-xs font-bold tracking-widest text-gray-400 uppercase">Spatial Heatmap — Hotspot Gempa Indonesia</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 mb-8">
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-start justify-between mb-1">
-            <div>
-              <p className="font-bold text-[#1B2A4A] text-sm">Peta Densitas Gempa</p>
-              <p className="text-xs text-gray-400">Frekuensi kejadian per wilayah · Data 2010–{activeYear}</p>
-            </div>
-            <span className="text-[10px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">HEATMAP</span>
-          </div>
-
-          {/* Connect Live Map */}
-          <div className="mt-4 rounded-xl bg-gray-100 border border-dashed border-gray-300 h-64 flex flex-col items-center justify-center gap-2">
-            <MapPin size={28} className="text-gray-300" />
-            <p className="text-sm font-semibold text-gray-300">Peta Heatmap</p>
-          </div>
+      {/* ========================================================= */}
+      {/* ZONA 1: DATA HISTORIS (KESELURUHAN WAKTU) */}
+      {/* ========================================================= */}
+      <div className="mb-12 relative">
+        <div className="flex items-center gap-2.5 mb-5 border-b border-gray-200 pb-3">
+          <Globe2 className="text-[#1B2A4A]" size={20} />
+          <h2 className="text-lg font-bold text-[#1B2A4A]">Ringkasan Historis Keseluruhan</h2>
+          <span className="ml-auto text-[10px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5 bg-white">ALL TIME</span>
         </div>
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="font-bold text-[#1B2A4A] text-sm">Top Hotspot Wilayah</p>
-              <p className="text-xs text-gray-400">Frekuensi gempa tertinggi</p>
-            </div>
-            <span className="text-[10px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">RANKING</span>
-          </div>
-
-          <div className="space-y-0">
-            <div className="grid grid-cols-[24px_1fr_64px_56px] gap-2 pb-2 border-b border-gray-100 mb-1">
-              <span className="text-[10px] font-bold text-gray-300">#</span>
-              <span className="text-[10px] font-bold text-gray-300 uppercase tracking-wider">Wilayah</span>
-              <span className="text-[10px] font-bold text-gray-300 uppercase tracking-wider text-right">Kejadian</span>
-              <span className="text-[10px] font-bold text-gray-300 uppercase tracking-wider text-right">Level</span>
-            </div>
-            {hotspots.map((row) => (
-              <div
-                key={row.rank}
-                className="grid grid-cols-[24px_1fr_64px_56px] gap-2 items-center py-2.5 border-b border-gray-50"
-              >
-                <span className="text-sm font-bold text-gray-300">{row.rank}</span>
-                <span className="text-sm font-semibold text-[#1B2A4A]">{row.wilayah}</span>
-                <span className="text-sm text-gray-500 text-right">{row.kejadian.toLocaleString()}</span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-right ${LEVEL_STYLE[row.level]}`}>
-                  {row.level}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="mb-2">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-1 h-5 bg-[#1B2A4A] rounded-full" />
-          <p className="text-xs font-bold tracking-widest text-gray-400 uppercase">Temporal Trends — Pola Aktivitas Seismik</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
-
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="font-bold text-[#1B2A4A] text-sm">Jumlah Gempa per Tahun</p>
-              <p className="text-xs text-gray-400">Total kejadian 2010–{activeYear}</p>
-            </div>
-            <span className="text-[10px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">BAR CHART</span>
-          </div>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={yearlyData} barCategoryGap="25%">
-                <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                <XAxis
-                  dataKey="year"
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip content={<CustomBarTooltip />} cursor={{ fill: "rgba(27,42,74,0.04)" }} />
-                <Bar
-                  dataKey="count"
-                  radius={[4, 4, 0, 0]}
-                  fill="#c7d0e0"
-                  label={false}
-                >
-                  {yearlyData.map((entry, index) => (
-                    <rect
-                      key={index}
-                      fill={entry.year === activeYear ? "#1B2A4A" : "#c7d0e0"}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          {highlightYear && (
-            <p className="text-xs text-gray-400 mt-2 text-center">
-              {activeYear}: <span className="font-bold text-[#1B2A4A]">{highlightYear.count.toLocaleString()}</span> kejadian
-            </p>
-          )}
-        </div>
-
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <p className="font-bold text-[#1B2A4A] text-sm">Distribusi Gempa per Bulan</p>
-              <p className="text-xs text-gray-400">Pola aktivitas bulanan — {activeYear}</p>
-            </div>
-            <span className="text-[10px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">LINE CHART</span>
-          </div>
-          <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={monthlyData}>
-                <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip content={<CustomLineTooltip />} />
-                <Line
-                  type="monotone"
-                  dataKey="count"
-                  name="Kejadian"
-                  stroke="#1B2A4A"
-                  strokeWidth={2.5}
-                  dot={{ r: 3.5, fill: "#fff", stroke: "#1B2A4A", strokeWidth: 2 }}
-                  activeDot={{ r: 6, fill: "#ef4444", strokeWidth: 0 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      <div className="mb-2">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-1 h-5 bg-[#1B2A4A] rounded-full" />
-          <p className="text-xs font-bold tracking-widest text-gray-400 uppercase">Magnitude Analysis — Tren Kekuatan Guncangan 14 Tahun</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 mb-8">
-
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-start justify-between mb-1">
-            <div>
-              <p className="font-bold text-[#1B2A4A] text-sm">Rata-rata vs Puncak Magnitudo (2010–{activeYear})</p>
-              <p className="text-xs text-gray-400">Perbandingan tren kekuatan guncangan tahunan</p>
-            </div>
-          </div>
-          <div className="flex gap-4 mt-2 mb-3">
-            <span className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span className="w-6 border-t-2 border-gray-400 inline-block" />
-              Rata-rata
-            </span>
-            <span className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span className="w-6 border-t-2 border-red-400 border-dashed inline-block" />
-              Puncak
-            </span>
-          </div>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={magYearly}>
-                <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                <XAxis
-                  dataKey="year"
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  tickFormatter={(v) => `M ${v}`}
-                  tick={{ fontSize: 10, fill: "#9ca3af" }}
-                  tickLine={false}
-                  axisLine={false}
-                  domain={[1, 9]}
-                />
-                <Tooltip content={<CustomLineTooltip />} />
-                <Line
-                  type="monotone"
-                  dataKey="avg"
-                  name="Rata-rata"
-                  stroke="#374151"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: "#fff", stroke: "#374151", strokeWidth: 1.5 }}
-                  activeDot={{ r: 5 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="peak"
-                  name="Puncak"
-                  stroke="#ef4444"
-                  strokeWidth={1.5}
-                  strokeDasharray="5 3"
-                  dot={{ r: 3, fill: "#fff", stroke: "#ef4444", strokeWidth: 1.5 }}
-                  activeDot={{ r: 5 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+        {/* SUMMARY CARDS (GLOBAL) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-center relative overflow-hidden">
+            <div className="absolute -right-4 -top-4 opacity-5 text-blue-900"><Waves size={100} /></div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Rata-rata Global</p>
-            <p className="text-3xl font-bold text-[#1B2A4A]">M {magSummary.globalAvg}</p>
-            <p className="text-xs text-emerald-600 font-semibold mt-1">▲ {magSummary.globalAvgDelta} dari dekade lalu</p>
+            {loading && !dataAnalitik ? <div className="h-8 w-20 bg-gray-200 rounded animate-pulse" /> : <p className="text-3xl font-black text-[#1B2A4A]">M {magSummary.globalAvg}</p>}
           </div>
 
-          <div className="bg-red-50 rounded-2xl border border-red-100 shadow-sm p-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-red-400 mb-1">Puncak Tertinggi</p>
-            <p className="text-3xl font-bold text-red-600">M {magSummary.peakMag}</p>
-            <p className="text-xs text-red-400 mt-1">{magSummary.peakLocation}, {magSummary.peakYear}</p>
+          <div className="bg-gradient-to-br from-red-50 to-white rounded-2xl border border-red-100 shadow-sm p-5 flex flex-col justify-center relative overflow-hidden">
+            <div className="absolute -right-4 -top-4 opacity-10 text-red-500"><AlertTriangle size={100} /></div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-red-500 mb-1">Rekor Puncak Tertinggi</p>
+            {loading && !dataAnalitik ? (
+              <div className="h-8 w-20 bg-red-200 rounded animate-pulse" />
+            ) : (
+              <>
+                <p className="text-3xl font-black text-red-600">M {magSummary.peakMag}</p>
+                <p className="text-xs text-red-400 mt-1 font-semibold line-clamp-1">{magSummary.peakLocation} ({magSummary.peakYear})</p>
+              </>
+            )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Distribusi Skala</p>
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-center relative">
+            <CardOverlayLoader isLoading={loading && !dataAnalitik} />
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Distribusi Skala Keseluruhan</p>
             <div className="space-y-2.5">
               {[
                 { label: "M < 4", pct: magSummary.scaleBelow4, color: "bg-gray-300" },
                 { label: "M 4–5.9", pct: magSummary.scale4to6, color: "bg-orange-400" },
                 { label: "M ≥ 6", pct: magSummary.scaleAbove6, color: "bg-red-500" },
               ].map(({ label, pct, color }) => (
-                <div key={label} className="flex items-center gap-2">
-                  <span className="text-xs text-gray-500 w-14">{label}</span>
-                  <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                    <div className={`h-1.5 rounded-full ${color}`} style={{ width: `${pct}%` }} />
+                <div key={label} className="flex items-center gap-3">
+                  <span className="text-[10px] font-bold text-gray-500 w-14">{label}</span>
+                  <div className="flex-1 bg-gray-100 rounded-full h-2">
+                    <div className={`h-2 rounded-full ${color}`} style={{ width: `${pct}%` }} />
                   </div>
-                  <span className="text-xs font-semibold text-gray-500 w-8 text-right">{pct}%</span>
+                  <span className="text-xs font-black text-[#1B2A4A] w-8 text-right">{pct}%</span>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        {/* GRAFIK HISTORIS (BAR & LINE) */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative">
+            <CardOverlayLoader isLoading={loading && !dataAnalitik} />
+            <div className="mb-4">
+              <p className="font-bold text-[#1B2A4A] text-sm">Tren Jumlah Gempa per Tahun</p>
+            </div>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={yearlyData} barCategoryGap="20%">
+                  <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                  <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
+                  <YAxis tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={30} />
+                  <Tooltip content={<CustomBarTooltip />} cursor={{ fill: "rgba(27,42,74,0.04)" }} />
+                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                    {yearlyData.map((entry: any, index: number) => (
+                      <rect key={index} fill={entry.year === activeYear ? "#ef4444" : "#c7d0e0"} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative">
+            <CardOverlayLoader isLoading={loading && !dataAnalitik} />
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="font-bold text-[#1B2A4A] text-sm">Evolusi Kekuatan Magnitudo</p>
+              </div>
+              <div className="flex gap-3">
+                <span className="flex items-center gap-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-widest"><span className="w-3 border-t-2 border-gray-400" /> Rata-rata</span>
+                <span className="flex items-center gap-1.5 text-[10px] font-bold text-red-400 uppercase tracking-widest"><span className="w-3 border-t-2 border-red-400 border-dashed" /> Puncak</span>
+              </div>
+            </div>
+            <div className="h-56 w-full mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={magYearly}>
+                  <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                  <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
+                  <YAxis tickFormatter={(v) => `M ${v}`} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} domain={['dataMin - 1', 'dataMax + 1']} width={35} />
+                  <Tooltip content={<CustomLineTooltip />} />
+                  <Line type="monotone" dataKey="avg" name="Rata-rata" stroke="#374151" strokeWidth={2.5} dot={{ r: 0 }} activeDot={{ r: 5 }} />
+                  <Line type="monotone" dataKey="peak" name="Puncak" stroke="#ef4444" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 0 }} activeDot={{ r: 5 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ========================================================= */}
+      {/* ZONA 2: ANALISIS TAHUNAN (DIPENGARUHI FILTER) */}
+      {/* ========================================================= */}
+      <div>
+        {/* HEADER ZONA 2 + FILTER TAHUN */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5 border-b border-gray-200 pb-3">
+          <div className="flex items-center gap-2.5">
+            <CalendarDays className="text-[#1B2A4A]" size={20} />
+            <h2 className="text-lg font-bold text-[#1B2A4A]">Analisis Spesifik Tahun</h2>
+          </div>
+
+          <div className="flex items-center gap-1 bg-white border border-gray-200/80 rounded-xl px-1.5 py-1.5 shadow-sm overflow-x-auto w-full md:w-auto relative">
+            {loading && dataAnalitik && (
+              <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping"></div>
+            )}
+            {dynamicYears.map((y: string) => (
+              <button
+                key={y}
+                onClick={() => setActiveYear(y)}
+                className={`px-5 py-2 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                  activeYear === y ? "bg-[#1B2A4A] text-white shadow-md scale-105" : "text-gray-400 hover:text-[#1B2A4A] hover:bg-gray-50"
+                }`}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 4 KARTU STATISTIK TAHUNAN */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-4">
+          <StatCardItem isLoading={loading} icon={<Activity size={18} className="text-rose-500" />} iconBg="bg-rose-50" label={`Total Gempa (${activeYear})`} value={stat.total.toLocaleString()} delta={stat.totalDelta} />
+          <StatCardItem isLoading={loading} icon={<AlertTriangle size={18} className="text-orange-500" />} iconBg="bg-orange-50" label={`Gempa M ≥ 5.0 (${activeYear})`} value={stat.bigQuakes} delta={stat.bigQuakesDelta} />
+          <StatCardItem isLoading={loading} icon={<Waves size={18} className="text-blue-500" />} iconBg="bg-blue-50" label={`Rata-rata Magnitudo (${activeYear})`} value={stat.avgMagnitude} delta={stat.avgMagDelta} />
+          <StatCardItem isLoading={loading} icon={<MapPin size={18} className="text-teal-500" />} iconBg="bg-teal-50" label={`Wilayah Terdampak (${activeYear})`} value={stat.affectedAreas} delta={stat.affectedAreasDelta} />
+        </div>
+
+        {/* HEATMAP & HOTSPOT TAHUNAN */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 mb-4">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col relative">
+            <CardOverlayLoader isLoading={loading} />
+            <div className="flex items-start justify-between mb-2">
+              <div>
+                <p className="font-bold text-[#1B2A4A] text-sm">Peta Densitas Gempa ({activeYear})</p>
+              </div>
+              <span className="text-[9px] font-bold tracking-widest text-white bg-red-500 rounded px-2 py-0.5 shadow-sm">HEATMAP</span>
+            </div>
+            
+            <div className="mt-2 flex-1 rounded-xl overflow-hidden border border-gray-200 min-h-[250px] relative z-0">
+              <MapContainer center={[-2.5, 118]} zoom={4} zoomControl={true} dragging={true} scrollWheelZoom={true} className="w-full h-full z-0">
+                <TileLayer attribution='&copy; Carto' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
+                {mapData && mapData.map((quake: any) => (
+                  <CircleMarker key={quake.id} center={[quake.lat, quake.lng]} radius={6} pathOptions={{ color: "transparent", fillColor: "#ef4444", fillOpacity: 0.4 }} />
+                ))}
+              </MapContainer>
+              <div className="absolute bottom-3 left-3 z-[1000] bg-white/90 backdrop-blur px-2 py-1.5 rounded-lg shadow-sm border border-gray-100 flex items-center gap-2 pointer-events-none">
+                <div className="w-16 h-2 rounded-full bg-gradient-to-r from-red-500/10 to-red-600"></div>
+                <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider">Kepadatan</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 relative">
+            <CardOverlayLoader isLoading={loading} />
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="font-bold text-[#1B2A4A] text-sm">Top Hotspot Wilayah ({activeYear})</p>
+              </div>
+            </div>
+            <div className="space-y-0 overflow-x-auto">
+              <div className="grid grid-cols-[20px_1fr_56px_56px] md:grid-cols-[24px_1fr_64px_56px] gap-2 pb-2 border-b border-gray-100 mb-1">
+                <span className="text-[9px] font-bold text-gray-400">#</span>
+                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Wilayah</span>
+                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider text-right">Total</span>
+                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider text-right">Level</span>
+              </div>
+              {hotspots && hotspots.length > 0 ? hotspots.map((row: HotspotRow) => (
+                <div key={row.rank} className="grid grid-cols-[20px_1fr_56px_56px] md:grid-cols-[24px_1fr_64px_56px] gap-2 items-center py-2 border-b border-gray-50 last:border-0">
+                  <span className="text-xs font-bold text-gray-400">{row.rank}</span>
+                  <span className="text-xs font-bold text-[#1B2A4A] truncate">{row.wilayah}</span>
+                  <span className="text-[11px] font-medium text-gray-500 text-right">{row.kejadian.toLocaleString()}</span>
+                  <div className="flex justify-end">
+                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md text-center w-full max-w-[60px] ${LEVEL_STYLE[row.level]}`}>{row.level}</span>
+                  </div>
+                </div>
+              )) : (
+                <p className="text-sm text-center text-gray-400 py-6">Data tidak cukup untuk tahun {activeYear}.</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* GRAFIK BULANAN (TAHUNAN) */}
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 relative">
+          <CardOverlayLoader isLoading={loading} />
+          <div className="flex items-start justify-between mb-4">
+            <div>
+              <p className="font-bold text-[#1B2A4A] text-sm">Distribusi Bulanan pada Tahun {activeYear}</p>
+            </div>
+            <span className="text-[9px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">LINE</span>
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={monthlyData}>
+                <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={35} />
+                <Tooltip content={<CustomLineTooltip />} />
+                <Line type="monotone" dataKey="count" name="Kejadian" stroke="#1B2A4A" strokeWidth={3} dot={{ r: 4, fill: "#fff", stroke: "#1B2A4A", strokeWidth: 2 }} activeDot={{ r: 6, fill: "#ef4444", strokeWidth: 0 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
       </div>
     </div>
   );

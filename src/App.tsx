@@ -9,12 +9,12 @@ export default function App() {
   const isLiveMap = location.pathname === "/";
 
   return (
-    <div className="relative min-h-screen bg-gray-50 font-sans text-[var(--text)]">
+    <div className="relative min-h-screen bg-gray-50 font-sans text-[var(--text)] overflow-x-hidden">
       <Sidebar />
       <main className={`transition-all duration-300 ease-out ${
         isLiveMap 
           ? "w-full h-screen" 
-          : `min-h-screen ${isSidebarNotOpen ? "ml-20" : "ml-64"}`
+          : `min-h-screen ${isSidebarNotOpen ? "ml-0" : "ml-64"}`
       }`}>
         <AppRoutes />
       </main>
