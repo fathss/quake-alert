@@ -8,6 +8,8 @@ interface AlertData {
   timeAgo: string;
   severity: "critical" | "high" | "medium";
   isRead: boolean;
+  latitude: number;
+  longitude: number;
 }
 
 type MagnitudeTone = "critical" | "high" | "medium";
@@ -25,13 +27,9 @@ interface NotificationCardProps {
       shadow: string;
     }
   >;
-  onCardClick: (alert: AlertData) => void;
+  onCardClick: () => void;
   onRemove: (id: number) => void;
   onMarkAsRead: (id: number) => void;
-  getUnreadTone: (magnitude: number) => MagnitudeTone;
-  getSeverityStyles: (severity: AlertData["severity"]) => {
-    tone: MagnitudeTone;
-  };
 }
 
 export default function NotificationCard({
@@ -40,9 +38,24 @@ export default function NotificationCard({
   onCardClick,
   onRemove,
   onMarkAsRead,
-  getUnreadTone,
-  getSeverityStyles,
 }: NotificationCardProps) {
+  const getSeverityStyles = (severity: AlertData["severity"]) => {
+    switch (severity) {
+      case "critical":
+        return { tone: "critical" as const };
+      case "high":
+        return { tone: "high" as const };
+      default:
+        return { tone: "medium" as const };
+    }
+  };
+
+  const getUnreadTone = (magnitude: number): MagnitudeTone => {
+    if (magnitude >= 6.5) return "critical";
+    if (magnitude >= 5) return "high";
+    return "medium";
+  };
+
   const styles = getSeverityStyles(alert.severity);
   const unreadTone = getUnreadTone(alert.magnitude);
   const toneStyles = magnitudeToneStyles[unreadTone];
@@ -59,7 +72,7 @@ export default function NotificationCard({
         if (isUnread) {
           onMarkAsRead(alert.id);
         }
-        onCardClick(alert);
+        onCardClick();
       }}
       style={
         isUnread

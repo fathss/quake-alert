@@ -14,7 +14,15 @@ interface AlertData {
   timeAgo: string;
   severity: "critical" | "high" | "medium";
   isRead: boolean;
+  latitude: number;
+  longitude: number;
+  distanceFromUser: number;
 }
+
+const mockUserLocation = {
+  latitude: -6.2088,
+  longitude: 106.8456,
+};
 
 type MagnitudeTone = "critical" | "high" | "medium";
 
@@ -50,7 +58,7 @@ const magnitudeToneStyles: Record<
     unreadBg: "color-mix(in srgb, var(--color-primary) 7%, white)",
     unreadBorder: "color-mix(in srgb, var(--color-primary) 24%, white)",
     badgeBg: "color-mix(in srgb, var(--color-primary) 12%, white)",
-    badgeText: "var(--color-primary) 40%",
+    badgeText: "var(--color-primary)",
     shadow: "inset 4px 0 0 var(--color-primary)",
   },
 };
@@ -60,37 +68,49 @@ const mockAlerts: AlertData[] = [
     id: 1,
     type: "Gempa Besar",
     magnitude: 7.2,
-    location: "Anchorage, Alaska",
+    location: "Selatan Daerah Istimewa Yogyakarta",
     timeAgo: "Baru saja",
     severity: "critical",
     isRead: false,
+    latitude: -8.45,
+    longitude: 110.35,
+    distanceFromUser: 456,
   },
   {
     id: 2,
     type: "Getaran Kuat",
     magnitude: 5.8,
-    location: "San Jose, California",
+    location: "Barat Laut Sumur, Banten",
     timeAgo: "12 menit lalu",
     severity: "high",
     isRead: false,
+    latitude: -6.55,
+    longitude: 105.45,
+    distanceFromUser: 158,
   },
   {
     id: 3,
     type: "Gempa Sedang",
     magnitude: 4.2,
-    location: "Jakarta, Indonesia",
+    location: "Darat, Cianjur, Jawa Barat",
     timeAgo: "2 jam lalu",
     severity: "medium",
     isRead: true,
+    latitude: -6.82,
+    longitude: 107.14,
+    distanceFromUser: 75,
   },
   {
     id: 4,
     type: "Gempa Besar",
     magnitude: 6.8,
-    location: "Tokyo, Japan",
+    location: "Selatan Pacitan, Jawa Timur",
     timeAgo: "5 jam lalu",
     severity: "critical",
     isRead: true,
+    latitude: -8.95,
+    longitude: 111.1,
+    distanceFromUser: 563,
   },
 ];
 
@@ -108,32 +128,8 @@ export default function Notification() {
     return true;
   });
 
-  const getSeverityStyles = (severity: AlertData["severity"]) => {
-    switch (severity) {
-      case "critical":
-        return {
-          tone: "critical" as const,
-        };
-      case "high":
-        return {
-          tone: "high" as const,
-        };
-      case "medium":
-        return {
-          tone: "medium" as const,
-        };
-      default:
-        return {
-          tone: "medium" as const,
-        };
-    }
-  };
-
-  const getUnreadTone = (magnitude: number): MagnitudeTone => {
-    if (magnitude >= 6.5) return "critical";
-    if (magnitude >= 5) return "high";
-    return "medium";
-  };
+  // Coordinates are part of the alert model now; card-level tone logic
+  // is handled inside the `NotificationCard` component to reduce prop complexity.
 
   const handleRemoveAlert = (id: number) => {
     setAlerts(alerts.filter((alert) => alert.id !== id));
@@ -170,20 +166,9 @@ export default function Notification() {
     datetimeLabel: "09 Mei 2026, 10:32 WIB",
     depthKm:
       alert.severity === "critical" ? 35 : alert.severity === "high" ? 42 : 58,
-    latitude: alert.location.includes("Anchorage")
-      ? 61.2176
-      : alert.location.includes("San Jose")
-        ? 37.3382
-        : alert.location.includes("Jakarta")
-          ? -6.2088
-          : 35.6762,
-    longitude: alert.location.includes("Anchorage")
-      ? -149.8997
-      : alert.location.includes("San Jose")
-        ? -121.8863
-        : alert.location.includes("Jakarta")
-          ? 106.8456
-          : 139.6503,
+    latitude: alert.latitude,
+    longitude: alert.longitude,
+    distanceFromUser: alert.distanceFromUser,
     areaDescription: `Wilayah ${alert.location} dan sekitarnya.`,
     potentialTitle:
       alert.severity === "critical"
@@ -261,8 +246,6 @@ export default function Notification() {
                 onCardClick={() => setSelectedAlert(alert)}
                 onRemove={handleRemoveAlert}
                 onMarkAsRead={handleMarkAsRead}
-                getUnreadTone={getUnreadTone}
-                getSeverityStyles={getSeverityStyles}
               />
             ))
           )}
@@ -282,6 +265,7 @@ export default function Notification() {
         onClose={() => setSelectedAlert(null)}
         level={selectedAlert ? getModalLevel(selectedAlert.severity) : "danger"}
         detail={selectedAlert ? mapAlertToDetail(selectedAlert) : undefined}
+        userLocation={mockUserLocation}
       />
     </div>
   );
