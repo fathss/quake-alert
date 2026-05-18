@@ -6,7 +6,6 @@ import NotificationCard from "../components/notification/NotificationCard";
 import NotificationStatCard from "../components/notification/NotificationStatCard";
 import * as signalR from "@microsoft/signalr";
 
-// 1. STRUKTUR DATA DIPERBARUI SESUAI DATABASE BMKG
 interface AlertData {
   id: number;
   type: string;
@@ -19,14 +18,22 @@ interface AlertData {
   depth: number;
   lat: number;
   lng: number;
+  latitude: number;
+  longitude: number;
+  distanceFromUser?: number;
 }
+
+const mockUserLocation = {
+  latitude: -6.2088,
+  longitude: 106.8456,
+};
 
 type MagnitudeTone = "critical" | "high" | "medium";
 
 const magnitudeToneStyles: Record<MagnitudeTone, { accent: string; unreadBg: string; unreadBorder: string; badgeBg: string; badgeText: string; shadow: string; }> = {
   critical: { accent: "var(--color-danger)", unreadBg: "color-mix(in srgb, var(--color-danger) 8%, white)", unreadBorder: "color-mix(in srgb, var(--color-danger) 28%, white)", badgeBg: "color-mix(in srgb, var(--color-danger) 16%, white)", badgeText: "var(--color-danger)", shadow: "inset 4px 0 0 var(--color-danger)", },
   high: { accent: "var(--color-warning)", unreadBg: "color-mix(in srgb, var(--color-warning) 10%, white)", unreadBorder: "color-mix(in srgb, var(--color-warning) 32%, white)", badgeBg: "color-mix(in srgb, var(--color-warning) 20%, white)", badgeText: "color-mix(in srgb, var(--color-warning) 72%, black)", shadow: "inset 4px 0 0 var(--color-warning)", },
-  medium: { accent: "var(--color-primary)", unreadBg: "color-mix(in srgb, var(--color-primary) 7%, white)", unreadBorder: "color-mix(in srgb, var(--color-primary) 24%, white)", badgeBg: "color-mix(in srgb, var(--color-primary) 12%, white)", badgeText: "var(--color-primary) 40%", shadow: "inset 4px 0 0 var(--color-primary)", },
+  medium: { accent: "var(--color-primary)", unreadBg: "color-mix(in srgb, var(--color-primary) 7%, white)", unreadBorder: "color-mix(in srgb, var(--color-primary) 24%, white)", badgeBg: "color-mix(in srgb, var(--color-primary) 12%, white)", badgeText: "var(--color-primary)", shadow: "inset 4px 0 0 var(--color-primary)", },
 };
 
 // --- KOMPONEN SKELETON LOADING TAMPILAN ---
@@ -52,7 +59,6 @@ const SkeletonStatCard = () => (
     </div>
   </div>
 );
-// ------------------------------------------
 
 // Fungsi menghitung selisih waktu
 const getTimeAgo = (dateString: string) => {
@@ -76,7 +82,7 @@ const formatDateTime = (dateString: string) => {
 
 export default function Notification() {
   const [alerts, setAlerts] = useState<AlertData[]>([]);
-  const [loading, setLoading] = useState(true); // Default true agar skeleton langsung muncul
+  const [loading, setLoading] = useState(true); 
   const [activeFilter, setActiveFilter] = useState<"all" | "critical" | "high">("all");
   const [selectedAlert, setSelectedAlert] = useState<AlertData | null>(null);
 
@@ -84,7 +90,6 @@ export default function Notification() {
   useEffect(() => {
     setLoading(true);
     
-    // 1. AMBIL DATA AWAL (24 JAM TERAKHIR) SAAT HALAMAN DIBUKA
     axios.get("http://localhost:5100/api/earthquake?minMag=0&hours=24")
       .then((res) => {
         const mappedAlerts: AlertData[] = res.data.map((q: any) => {
@@ -96,13 +101,16 @@ export default function Notification() {
             type: isCritical ? "Gempa Besar" : isHigh ? "Getaran Kuat" : "Gempa Sedang",
             magnitude: q.magnitude,
             location: q.location,
-            timeAgo: getTimeAgo(q.dateTime), // Ini akan dihitung ulang secara otomatis oleh React
+            timeAgo: getTimeAgo(q.dateTime), 
             severity: isCritical ? "critical" : isHigh ? "high" : "medium",
             isRead: false,
             rawDateTime: q.dateTime,
             depth: q.depth,
             lat: q.lat,
-            lng: q.lng
+            lng: q.lng,
+            latitude: q.lat,   // <-- Isi dengan q.lat
+            longitude: q.lng,
+            distanceFromUser: 0 // diisi default atau sesuaikan logika hitung jarak jika ada
           };
         });
         setAlerts(mappedAlerts);
@@ -110,18 +118,14 @@ export default function Notification() {
       .catch((err) => console.error("Gagal mengambil notifikasi:", err))
       .finally(() => setLoading(false));
 
-
-    // 2. PASANG TELINGA SIGNALR UNTUK GEMPA BARU YANG DATANG TIBA-TIBA
     const connection = new signalR.HubConnectionBuilder()
-      .withUrl("http://localhost:5100/quakehub") // Sesuai dengan app.MapHub di Program.cs
+      .withUrl("http://localhost:5100/quakehub") 
       .withAutomaticReconnect()
       .build();
 
-    // Pastikan nama event SAMA PERSIS dengan di BmkgWorker ("ReciveNewQuake")
     connection.on("ReciveNewQuake", (newQuake: any) => {
       console.log("🚨 ALARM: Gempa Baru Masuk!", newQuake);
       
-      // Terjemahkan data baru dari C# ke format kartu UI
       const isCritical = newQuake.magnitude >= 6.0;
       const isHigh = newQuake.magnitude >= 5.0 && newQuake.magnitude < 6.0;
 
@@ -130,17 +134,18 @@ export default function Notification() {
         type: isCritical ? "Gempa Besar" : isHigh ? "Getaran Kuat" : "Gempa Sedang",
         magnitude: newQuake.magnitude,
         location: newQuake.location,
-        timeAgo: "Baru saja", // Karena baru masuk detik ini
+        timeAgo: "Baru saja", 
         severity: isCritical ? "critical" : isHigh ? "high" : "medium",
-        isRead: false, // Ditandai titik merah karena baru
+        isRead: false, 
         rawDateTime: newQuake.dateTime,
         depth: newQuake.depth,
         lat: newQuake.lat,
-        lng: newQuake.lng
+        lng: newQuake.lng,
+        latitude: newQuake.lat,   // <-- Isi dengan newQuake.lat
+        longitude: newQuake.lng,
+        distanceFromUser: 0
       };
 
-      // Trik Sakti React: Masukkan gempa baru ke URUTAN PALING ATAS daftar,
-      // dan geser sisa gempa lama ke bawah.
       setAlerts((prevAlerts) => [newAlert, ...prevAlerts]);
     });
 
@@ -148,12 +153,10 @@ export default function Notification() {
       .then(() => console.log("SignalR: Terhubung! Menunggu siaran gempa BMKG..."))
       .catch(err => console.error("SignalR: Gagal terhubung.", err));
 
-    // Cleanup: Matikan koneksi saat user pindah ke halaman lain
     return () => {
       connection.off("ReciveNewQuake");
       connection.stop();
     };
-
   }, []);
 
   const filteredAlerts = alerts.filter((alert) => {
@@ -163,12 +166,10 @@ export default function Notification() {
     return true;
   });
 
-  const getSeverityStyles = (severity: AlertData["severity"]) => ({ tone: severity });
-  const getUnreadTone = (magnitude: number): MagnitudeTone => magnitude >= 6.0 ? "critical" : magnitude >= 5.0 ? "high" : "medium";
   const handleRemoveAlert = (id: number) => setAlerts(alerts.filter((alert) => alert.id !== id));
   const handleMarkAllRead = () => setAlerts(alerts.map((alert) => ({ ...alert, isRead: true })));
   const handleMarkAsRead = (id: number) => setAlerts(alerts.map((alert) => alert.id === id ? { ...alert, isRead: true } : alert));
-  const getModalLevel = (severity: AlertData["severity"]) => severity === "critical" ? "danger" : severity === "high" ? "warning" : "success";
+  const getModalLevel = (severity: AlertData["severity"]) => severity === "critical" ? ("danger" as const) : severity === "high" ? ("warning" as const) : ("success" as const);
   
   const getStatusLabel = (severity: AlertData["severity"]) => {
     if (severity === "critical") return "Sangat Kuat (Kritis)";
@@ -184,6 +185,7 @@ export default function Notification() {
     depthKm: alert.depth,
     latitude: alert.lat,
     longitude: alert.lng, 
+    distanceFromUser: alert.distanceFromUser || 0,
     areaDescription: `Pusat gempa berada di ${alert.location}.`,
     potentialTitle: alert.severity === "critical" ? "Berpotensi Merusak / Tsunami" : "Potensi Dampak Lokal",
     potentialDescription: alert.severity === "critical" 
@@ -198,13 +200,11 @@ export default function Notification() {
 
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pt-20 md:pt-8 pb-20 md:pb-12 min-h-screen">
-      {/* Struktur Header Tetap Ter-render Meskipun Sedang Loading */}
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">Pusat Peringatan</h1>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
           <div className="flex gap-2 bg-slate-100 p-1.5 rounded-lg overflow-x-auto w-full sm:w-auto relative">
-            {/* Animasi titik biru ping untuk menandakan API sedang bekerja */}
             {loading && <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping"></div>}
             
             {["Semua", "Kritis", "Tinggi"].map((label, idx) => {
@@ -236,10 +236,9 @@ export default function Notification() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Kolom Kanan (Statistik) */}
         <div className="order-1 lg:order-2">
           {loading ? (
-            <SkeletonStatCard /> // Munculkan Kotak Abu-abu saat loading
+            <SkeletonStatCard />
           ) : (
             <NotificationStatCard
               totalCount={alerts.length}
@@ -251,10 +250,8 @@ export default function Notification() {
           )}
         </div>
 
-        {/* Kolom Kiri (Daftar Alert) */}
         <div className="flex flex-col gap-3 order-2 lg:order-1">
           {loading ? (
-            // Munculkan 4 baris kartu skeleton saat loading
             Array(4).fill(0).map((_, i) => <SkeletonNotificationCard key={i} />)
           ) : filteredAlerts.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/50 py-16 text-slate-500 shadow-sm">
@@ -271,8 +268,6 @@ export default function Notification() {
                 onCardClick={() => setSelectedAlert(alert)}
                 onRemove={handleRemoveAlert}
                 onMarkAsRead={handleMarkAsRead}
-                getUnreadTone={getUnreadTone}
-                getSeverityStyles={getSeverityStyles}
               />
             ))
           )}
@@ -284,6 +279,7 @@ export default function Notification() {
         onClose={() => setSelectedAlert(null)}
         level={selectedAlert ? getModalLevel(selectedAlert.severity) : "danger"}
         detail={selectedAlert ? mapAlertToDetail(selectedAlert) : undefined}
+        userLocation={mockUserLocation}
       />
     </div>
   );

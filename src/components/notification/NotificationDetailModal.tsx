@@ -1,4 +1,14 @@
 import { Compass, MapPinned, Waves, X } from "lucide-react";
+import {
+  MapContainer,
+  Marker,
+  Polyline,
+  TileLayer,
+  Tooltip,
+} from "react-leaflet";
+import * as L from "leaflet";
+import { useEffect } from "react";
+import { useMap } from "react-leaflet";
 
 type StatusLevel = "danger" | "warning" | "success";
 
@@ -10,9 +20,15 @@ export interface SeismicDetail {
   depthKm: number;
   latitude: number;
   longitude: number;
+  distanceFromUser: number;
   areaDescription: string;
   potentialTitle: string;
   potentialDescription: string;
+}
+
+export interface UserLocation {
+  latitude: number;
+  longitude: number;
 }
 
 interface NotificationDetailModalProps {
@@ -20,6 +36,29 @@ interface NotificationDetailModalProps {
   onClose: () => void;
   level?: StatusLevel;
   detail?: SeismicDetail;
+  userLocation?: UserLocation;
+}
+
+function MapBoundsController({
+  quakePosition,
+  userPosition,
+}: {
+  quakePosition: [number, number];
+  userPosition?: [number, number] | null;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (userPosition) {
+      const bounds = L.latLngBounds([quakePosition, userPosition]);
+      map.fitBounds(bounds, { padding: [20, 20], maxZoom: 14 });
+      return;
+    }
+
+    map.setView(quakePosition, 7);
+  }, [map, quakePosition, userPosition]);
+
+  return null;
 }
 
 const defaultDetail: SeismicDetail = {
@@ -28,9 +67,10 @@ const defaultDetail: SeismicDetail = {
   updatedAgo: "12 menit yang lalu",
   datetimeLabel: "09 Mei 2026, 10:32 WIB",
   depthKm: 35,
-  latitude: 61.2176,
-  longitude: -149.8997,
-  areaDescription: "Wilayah Anchorage, Alaska dan sekitarnya.",
+  latitude: -7.250445,
+  longitude: 112.768845,
+  distanceFromUser: 125,
+  areaDescription: "Wilayah Pulau Jawa, Indonesia dan sekitarnya.",
   potentialTitle: "Berpotensi Tsunami",
   potentialDescription: "Gelombang dapat mencapai pesisir dalam waktu singkat.",
 };
@@ -81,14 +121,47 @@ export default function NotificationDetailModal({
   onClose,
   level = "danger",
   detail = defaultDetail,
+  userLocation,
 }: NotificationDetailModalProps) {
   if (!isOpen) return null;
 
   const styles = levelStyles[level];
   const coordinates = `${detail.latitude.toFixed(4)}, ${detail.longitude.toFixed(4)}`;
+  const quakePosition: [number, number] = [detail.latitude, detail.longitude];
+  const userPosition = userLocation
+    ? ([userLocation.latitude, userLocation.longitude] as [number, number])
+    : null;
+  const rippleIcon = L.divIcon({
+    html: '<div class="custom-ripple-icon"><span class="ripple-ring"></span><span class="ripple-center"></span></div>',
+    className: "",
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+  });
+
+  const userIcon = L.divIcon({
+    html: '<div class="user-dot-icon"></div>',
+    className: "",
+    iconSize: [14, 14],
+    iconAnchor: [7, 7],
+  });
 
   return (
     <div className="fixed inset-0 z-[320] bg-slate-900/40 backdrop-blur-sm p-4 sm:p-6">
+      <style>{`
+        .custom-ripple-icon{
+          width:24px;height:24px;display:inline-block;position:relative;pointer-events:none;
+        }
+        .custom-ripple-icon .ripple-center{
+          width:12px;height:12px;border-radius:50%;background:#ef4444;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+        }
+        .custom-ripple-icon .ripple-ring{
+          position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;border:2px solid rgba(239,68,68,0.6);animation:ripple 1.6s infinite;
+        }
+        .user-dot-icon{
+          width:10px;height:10px;border-radius:50%;background:#2563eb;border:2px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.16),0 0 4px rgba(37,99,235,0.55);
+        }
+        @keyframes ripple{0%{transform:translate(-50%,-50%) scale(1);opacity:0.9}70%{transform:translate(-50%,-50%) scale(3);opacity:0}100%{opacity:0}}
+      `}</style>
       <div className="mx-auto flex min-h-full w-full max-w-2xl items-center justify-center">
         <div className="w-full rounded-xl bg-white p-5 shadow-xl sm:p-6">
           <div className="mb-5 flex items-start justify-between">
@@ -138,7 +211,55 @@ export default function NotificationDetailModal({
             </div>
 
             <div className="relative mb-3 overflow-hidden rounded-lg border border-slate-200">
-              <div className="h-44 w-full bg-[radial-gradient(circle_at_20%_20%,_#dbeafe_0%,_#bfdbfe_35%,_#e2e8f0_100%)]" />
+              <MapContainer
+                center={quakePosition}
+                zoom={7}
+                scrollWheelZoom={false}
+                zoomControl={false}
+                dragging={false}
+                touchZoom={false}
+                doubleClickZoom={false}
+                boxZoom={false}
+                keyboard={false}
+                className="h-44 w-full"
+              >
+                <TileLayer
+                  attribution='&copy; <a href="https://carto.com/">Carto</a> | Data source: <a href="https://data.bmkg.go.id/gempabumi/" target="_blank" rel="noreferrer">BMKG</a>'
+                  url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+                />
+
+                <MapBoundsController
+                  quakePosition={quakePosition}
+                  userPosition={userPosition}
+                />
+
+                {userPosition ? (
+                  <Polyline
+                    positions={[userPosition, quakePosition]}
+                    pathOptions={{
+                      color: "#64748b",
+                      weight: 2,
+                      dashArray: "6 8",
+                      opacity: 0.9,
+                    }}
+                  >
+                    <Tooltip
+                      permanent
+                      direction="top"
+                      className="distance-tooltip"
+                      opacity={1}
+                    >
+                      {detail.distanceFromUser} km
+                    </Tooltip>
+                  </Polyline>
+                ) : null}
+
+                <Marker position={quakePosition} icon={rippleIcon} />
+
+                {userPosition ? (
+                  <Marker position={userPosition} icon={userIcon} />
+                ) : null}
+              </MapContainer>
               <div className="absolute left-3 top-3 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm">
                 Kedalaman: {detail.depthKm} km
               </div>

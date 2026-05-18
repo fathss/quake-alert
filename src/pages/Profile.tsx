@@ -28,6 +28,11 @@ export default function Profile() {
     web: true,
   });
 
+  const [location, setLocation] = useState({
+    latitude: -6.2088, // Default Jakarta
+    longitude: 106.8456,
+  });
+
   const handleUpdateProfile = (data: {
     firstName: string;
     lastName: string;
@@ -48,12 +53,43 @@ export default function Profile() {
   };
 
   const handleUpdateLocation = () => {
-    // TODO: Implement location update logic
-    alert("Update location functionality to be implemented");
+    if (!navigator.geolocation) {
+      alert("Browser Anda tidak mendukung fitur pelacakan lokasi.");
+      return;
+    }
+
+    const options = {
+      enableHighAccuracy: true,
+      timeout: 15000, // Beri waktu 10 detik agar GPS benar-benar mengunci titik
+      maximumAge: 0, // Jangan gunakan cache lokasi lama
+    };
+
+    navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        console.log(`Akurasi lokasi: ${accuracy} meter`); // Anda bisa cek tingkat akurasi di sini
+        setLocation({ latitude, longitude });
+      },
+      (error) => {
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            alert("Akses lokasi ditolak. Harap izinkan GPS pada browser Anda.");
+            break;
+          case error.POSITION_UNAVAILABLE:
+            alert("Informasi lokasi tidak tersedia.");
+            break;
+          case error.TIMEOUT:
+            alert("Waktu permintaan lokasi habis (timeout).");
+            break;
+          default:
+            alert("Terjadi kesalahan yang tidak diketahui saat memuat lokasi.");
+        }
+      },
+      options,
+    );
   };
 
   const handleLogout = () => {
-    // TODO: Implement logout logic
     alert("Logout functionality to be implemented");
   };
 
@@ -68,8 +104,9 @@ export default function Profile() {
       />
 
       <ProfileReachCenter
-        latitude={-6.2088}
-        longitude={106.8456}
+        latitude={location.latitude}
+        longitude={location.longitude}
+        radius={radius} // Tambahkan baris ini
         onUpdateLocation={handleUpdateLocation}
       />
 
