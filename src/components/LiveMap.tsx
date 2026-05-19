@@ -4,7 +4,7 @@ import L from "leaflet";
 import axios from "axios";
 import { useQuakeStore } from "../store/useQuakeStore";
 import "leaflet/dist/leaflet.css";
-import { Bell, User, Activity, Clock, X, ChevronUp, ChevronDown, LogOut, Settings, ChevronRight } from "lucide-react";
+import { Bell, User, Activity, Clock, X, ChevronUp, ChevronDown, LogOut, Settings, ChevronRight, LogIn } from "lucide-react";
 import FilterBar from "./FilterBar";
 import { useNavigate } from "react-router-dom";
 
@@ -84,6 +84,7 @@ export default function LiveMap() {
   const [latestQuake, setLatestQuake] = useState<QuakeData | null>(null);
   const [isLatestQuakeOpen, setIsLatestQuakeOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(window.innerWidth > 768);
+  const [isLoggedIn] = useState(false);
   const { minMag, timeLimit, startDate, endDate } = useQuakeStore();
   const mapRef = useRef<L.Map | null>(null);
 
@@ -189,6 +190,10 @@ export default function LiveMap() {
 
   const todayCount = earthquakes.length;
   const maxMag = earthquakes.length > 0 ? Math.max(...earthquakes.map((q) => q.magnitude)) : 0;
+
+  const isLatestQuakeToday = latestQuake 
+    ? new Date(latestQuake.dateTime).toDateString() === new Date().toDateString() 
+    : false;
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-gray-100 font-sans">
@@ -394,19 +399,50 @@ export default function LiveMap() {
               <User className="w-[18px] h-[18px] md:w-5 md:h-5" />
             </button>
 
-            {/* POPUP PROFIL (Diperbaiki juga agar tidak terpotong di HP) */}
+            {/* POPUP PROFIL */}
             {isProfileOpen && (
-              <div className="fixed top-[75px] right-4 w-[200px] sm:absolute sm:top-[45px] sm:right-0 sm:w-52 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-[9999] animate-in fade-in slide-in-from-top-4 duration-200 text-left">
-                <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
-                  <User size={18} className="text-gray-400" /> Profile
-                </button>
-                <button className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50">
-                  <Settings size={18} className="text-gray-400" /> Settings
-                </button>
-                <div className="h-px w-full bg-gray-100"></div>
-                <button className="flex w-full items-center gap-3 px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50">
-                  <LogOut size={18} className="text-red-500" /> Logout
-                </button>
+              // PERBAIKAN: top-[85px] untuk mobile dan sm:top-[55px] untuk desktop agar ada celah (gap) yang rapi
+              <div className="fixed top-[55px] right-4 w-[220px] sm:absolute sm:top-[55px] sm:right-0 sm:w-56 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-[9999] animate-in fade-in slide-in-from-top-4 duration-200 text-left">
+                
+                {isLoggedIn ? (
+                  // ==========================================
+                  // TAMPILAN JIKA SUDAH LOGIN
+                  // ==========================================
+                  <>
+                    <div className="px-4 py-3 border-b border-gray-50 bg-gray-50/50">
+                      <p className="text-xs font-bold text-[#1C2434]">Hendrik Kusuma</p>
+                      <p className="text-[10px] text-gray-500 truncate">h.kusuma@seismicguard.gov</p>
+                    </div>
+                    <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                      <User size={16} className="text-gray-400" /> Profil Saya
+                    </button>
+                    <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                      <Settings size={16} className="text-gray-400" /> Pengaturan
+                    </button>
+                    <div className="h-px w-full bg-gray-100"></div>
+                    <button className="flex w-full items-center gap-3 px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
+                      <LogOut size={16} className="text-red-500" /> Keluar
+                    </button>
+                  </>
+                ) : (
+                  // ==========================================
+                  // TAMPILAN JIKA BELUM LOGIN (GUEST)
+                  // ==========================================
+                  <>
+                    <div className="bg-slate-50 px-4 py-3 border-b border-gray-100">
+                      <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-widest mb-0.5">Mode Tamu</p>
+                      <p className="text-xs text-gray-500 font-medium leading-tight">Masuk untuk simpan setelan notifikasi.</p>
+                    </div>
+                    <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3.5 text-sm font-bold text-[#1C2434] hover:bg-gray-50 transition-colors">
+                      <LogIn size={16} className="text-gray-400" /> Masuk / Daftar
+                    </button>
+                    <div className="h-px w-full bg-gray-100"></div>
+                    <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
+                      <Settings size={16} className="text-gray-400" /> Pengaturan Publik
+                    </button>
+                  </>
+                )}
+
               </div>
             )}
           </div>
@@ -436,43 +472,48 @@ export default function LiveMap() {
 
       <FilterBar />
 
-      {!isLatestQuakeOpen && latestQuake && (
-        <button onClick={() => setIsLatestQuakeOpen(true)} className="absolute top-[80px] md:top-24 right-4 md:right-6 z-[50] bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-full shadow-lg border border-gray-100 flex items-center gap-2 font-bold text-[#1C2434] text-xs transition-all hover:bg-gray-50 active:scale-95 animate-in fade-in zoom-in duration-200">
+      {/* ========================================================= */}
+      {/* TOMBOL INFO TERKINI (Hanya muncul jika gempa terjadi hari ini) */}
+      {/* ========================================================= */}
+      {!isLatestQuakeOpen && isLatestQuakeToday && (
+        <button onClick={() => setIsLatestQuakeOpen(true)} className="absolute top-[80px] md:top-8 right-4 md:right-6 z-[50] bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-full shadow-lg border border-gray-100 flex items-center gap-2 font-bold text-[#1C2434] text-xs transition-all hover:bg-gray-50 active:scale-95 animate-in fade-in zoom-in duration-200">
           <span className="text-red-500 animate-pulse text-sm">🚨</span> Info Terkini
         </button>
       )}
 
-      {/* KARTU GEMPA TERKINI */}
-      {isLatestQuakeOpen && latestQuake && (
+      {/* ========================================================= */}
+      {/* KARTU GEMPA TERKINI (Hanya muncul jika gempa terjadi hari ini) */}
+      {/* ========================================================= */}
+      {isLatestQuakeOpen && isLatestQuakeToday && (
         <div className="absolute top-[72px] md:top-24 left-1/2 -translate-x-1/2 md:translate-x-0 md:left-auto md:right-6 z-[50] w-[calc(100%-2rem)] md:w-80 bg-white/95 backdrop-blur-md rounded-2xl md:rounded-3xl shadow-2xl border border-gray-100 flex flex-col overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="flex justify-between items-center px-4 md:px-5 pt-4 md:pt-5 pb-2">
             <h3 className="font-bold text-[#1C2434] text-sm tracking-wide">Gempa Terkini</h3>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-gray-100 text-[#1C2434] border border-gray-200">M {latestQuake.magnitude.toFixed(1)}</span>
+              <span className="text-[10px] font-black px-2.5 py-1 rounded-lg bg-gray-100 text-[#1C2434] border border-gray-200">M {latestQuake!.magnitude.toFixed(1)}</span>
               <button onClick={() => setIsLatestQuakeOpen(false)} className="w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-red-500 rounded-full transition-colors"><X size={14} strokeWidth={3} /></button>
             </div>
           </div>
           <div className="flex items-center gap-4 md:gap-5 px-4 md:px-5 py-2 md:py-3">
             <div className="w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center text-2xl md:text-3xl font-black text-white shadow-xl shrink-0 bg-[#1C2434] shadow-[#1C2434]/30 ring-4 ring-gray-50">
-              {latestQuake.magnitude.toFixed(1)}
+              {latestQuake!.magnitude.toFixed(1)}
             </div>
             <div className="flex flex-col gap-1.5">
-              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Kedalaman:</span><span className="font-bold">{latestQuake.depth} km</span></p>
-              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Waktu:</span><span className="font-bold">{getTimeAgo(latestQuake.dateTime)}</span></p>
+              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Kedalaman:</span><span className="font-bold">{latestQuake!.depth} km</span></p>
+              <p className="text-[11px] md:text-xs text-[#1C2434]"><span className="text-gray-400 inline-block w-16 md:w-20">Waktu:</span><span className="font-bold">{getTimeAgo(latestQuake!.dateTime)}</span></p>
             </div>
           </div>
           <div className="px-4 md:px-5 py-2 flex items-start gap-2">
-            <span className="text-gray-400 text-sm mt-0.5">📍</span><p className="text-[11px] md:text-xs text-gray-500 font-medium leading-relaxed line-clamp-2">{latestQuake.location}</p>
+            <span className="text-gray-400 text-sm mt-0.5">📍</span><p className="text-[11px] md:text-xs text-gray-500 font-medium leading-relaxed line-clamp-2">{latestQuake!.location}</p>
           </div>
-          {latestQuake.magnitude >= 6 && (
+          {latestQuake!.magnitude >= 6 && (
             <div className="mx-4 md:mx-5 mt-2 bg-red-50 border border-red-100 text-red-600 text-[10px] md:text-xs font-bold py-2 md:py-2.5 px-3 rounded-xl flex items-center gap-2"><span className="text-xs md:text-sm">⚠️</span> Peringatan Tsunami Diterbitkan</div>
           )}
           <div className="p-4 md:p-5">
             <button
               onClick={() => {
                 if (mapRef.current) {
-                  const zoomLevel = latestQuake.magnitude >= 6 ? 7 : latestQuake.magnitude >= 4 ? 9 : 11;
-                  mapRef.current.flyTo([latestQuake.lat, latestQuake.lng], zoomLevel, { animate: true, duration: 2.0, easeLinearity: 0.1, noMoveStart: true });
+                  const zoomLevel = latestQuake!.magnitude >= 6 ? 7 : latestQuake!.magnitude >= 4 ? 9 : 11;
+                  mapRef.current.flyTo([latestQuake!.lat, latestQuake!.lng], zoomLevel, { animate: true, duration: 2.0, easeLinearity: 0.1, noMoveStart: true });
                 }
               }}
               className="w-full bg-[#1C2434] hover:bg-gray-800 text-white text-[11px] md:text-sm font-bold py-2.5 md:py-3 rounded-xl transition-all shadow-md hover:shadow-lg active:scale-95"
