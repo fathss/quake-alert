@@ -11,10 +11,10 @@ export default function App() {
   return (
     <div className="relative min-h-screen bg-gray-50 font-sans text-[var(--text)] overflow-x-hidden">
       <Sidebar />
-      <main className={`transition-all duration-300 ease-out ${
+      <main className={`duration-300 ease-out ${
         isLiveMap 
           ? "w-full h-screen" 
-          : `min-h-screen ${isSidebarNotOpen ? "ml-0" : "ml-64"}`
+          : `min-h-screen pb-24 md:pb-8 ml-0 ${isSidebarNotOpen ? "md:ml-20" : "md:ml-64"}`
       }`}>
         <AppRoutes />
       </main>

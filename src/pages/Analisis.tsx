@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Activity, AlertTriangle, Waves, MapPin, TrendingUp, TrendingDown, Loader2, Globe2, CalendarDays } from "lucide-react";
+import { Activity, AlertTriangle, Waves, MapPin, Loader2, Globe2, CalendarDays } from "lucide-react";
 import { MapContainer, TileLayer, CircleMarker } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -18,44 +18,37 @@ const LEVEL_STYLE: Record<HotspotRow["level"], string> = {
 const CardOverlayLoader = ({ isLoading }: { isLoading: boolean }) => {
   if (!isLoading) return null;
   return (
-    <div className="absolute inset-0 z-[2000] bg-white/60 backdrop-blur-sm flex flex-col items-center justify-center rounded-2xl animate-in fade-in duration-200">
+    <div className="absolute inset-0 z-[10] bg-white/60 backdrop-blur-sm flex flex-col items-center justify-center animate-in fade-in duration-200 rounded-2xl">
       <Loader2 className="w-8 h-8 text-[#1B2A4A] animate-spin" />
     </div>
   );
 };
 
-function DeltaBadge({ value }: { value: number }) {
-  const positive = value >= 0;
-  return (
-    <span className={`flex items-center gap-0.5 text-[10px] md:text-xs font-semibold px-1.5 py-0.5 rounded-md ${
-      positive ? "text-emerald-700 bg-emerald-50" : "text-red-600 bg-red-50"
-    }`}>
-      {positive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-      {positive ? "▲" : "▼"} {Math.abs(value).toFixed(1)}%
-    </span>
-  );
-}
-
 // KOMPONEN STAT CARD DENGAN SKELETON
-function StatCardItem({ icon, iconBg, label, value, delta, isLoading }: { icon: React.ReactNode; iconBg: string; label: string; value: string | number; delta: number; isLoading: boolean; }) {
+function StatCardItem({ icon, iconBg, label, value, isLoading }: { icon: React.ReactNode; iconBg: string; label: string; value: string | number; isLoading: boolean; }) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col gap-2 md:gap-3">
-      <div className="flex items-start justify-between">
-        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>{icon}</div>
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col justify-center transition-all hover:shadow-md">
+      
+      {/* Baris Atas: Ikon dan Angka Bersebelahan */}
+      <div className="flex items-center gap-3 md:gap-3.5">
+        <div className={`w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
+          {icon}
+        </div>
+        
         {isLoading ? (
-          <div className="h-5 w-12 bg-gray-100 rounded animate-pulse" />
+          <div className="h-8 w-16 bg-gray-200 rounded animate-pulse" />
         ) : (
-          delta !== undefined && <DeltaBadge value={delta} />
+          <p className="text-2xl md:text-3xl font-black text-[#1B2A4A] leading-none tracking-tight">
+            {value}
+          </p>
         )}
       </div>
-      <div>
-        {isLoading ? (
-          <div className="h-8 w-24 bg-gray-200 rounded animate-pulse mt-1" />
-        ) : (
-          <p className="text-xl md:text-2xl font-bold text-[#1B2A4A] leading-tight mt-1">{value}</p>
-        )}
-        <p className="text-[10px] md:text-xs text-gray-400 mt-1 md:mt-1.5 leading-snug line-clamp-2">{label}</p>
-      </div>
+      
+      {/* Baris Bawah: Keterangan / Label */}
+      <p className="text-[11px] md:text-xs text-gray-500 font-medium mt-3 md:mt-4 leading-snug line-clamp-2">
+        {label}
+      </p>
+      
     </div>
   );
 }
@@ -122,18 +115,13 @@ export default function Analisis() {
   const dynamicYears = yearlyData.length > 0 ? yearlyData.map((d: any) => d.year).reverse() : [activeYear];
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pb-20 md:pb-12 min-h-screen pt-20 md:pt-8 font-sans bg-gray-50/50">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pb-20 md:pb-12 min-h-screen pt-10 md:pt-8 font-sans bg-gray-50/50">
 
       {/* ========================================================= */}
       {/* HEADER UTAMA */}
       {/* ========================================================= */}
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-black text-[#1B2A4A] tracking-tight mb-1">Pusat Analisis Data</h1>
-        <p className="text-xs text-gray-500 flex items-center gap-1.5 font-medium">
-          <button onClick={() => navigate("/")} className="hover:text-[#1B2A4A] transition-colors underline underline-offset-4">QuakeAlert</button>
-          <span>/</span>
-          <span className="font-bold text-[#1B2A4A]">Analisis</span>          
-        </p>
       </div>
 
       {/* ========================================================= */}
@@ -245,35 +233,48 @@ export default function Analisis() {
       <div>
         {/* HEADER ZONA 2 + FILTER TAHUN */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5 border-b border-gray-200 pb-3">
+          
+          {/* TULISAN HEADER - TETAP DI SINI */}
           <div className="flex items-center gap-2.5">
             <CalendarDays className="text-[#1B2A4A]" size={20} />
             <h2 className="text-lg font-bold text-[#1B2A4A]">Analisis Spesifik Tahun</h2>
           </div>
 
-          <div className="flex items-center gap-1 bg-white border border-gray-200/80 rounded-xl px-1.5 py-1.5 shadow-sm overflow-x-auto w-full md:w-auto relative">
-            {loading && dataAnalitik && (
-              <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping"></div>
-            )}
-            {dynamicYears.map((y: string) => (
-              <button
-                key={y}
-                onClick={() => setActiveYear(y)}
-                className={`px-5 py-2 rounded-lg text-xs font-bold transition-all shrink-0 ${
-                  activeYear === y ? "bg-[#1B2A4A] text-white shadow-md scale-105" : "text-gray-400 hover:text-[#1B2A4A] hover:bg-gray-50"
-                }`}
-              >
-                {y}
-              </button>
-            ))}
+          {/* AREA TOMBOL TAHUN - DENGAN PEMBATAS LEBAR */}
+          <div className="relative group">
+            {/* Container utama tombol */}
+            <div className="flex items-center gap-1 bg-white border border-gray-200/80 rounded-xl px-1.5 py-1.5 shadow-sm overflow-x-auto flex-nowrap w-full max-w-[300px] sm:max-w-[400px] relative scrollbar-hide">
+              
+              {loading && dataAnalitik && (
+                <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping z-20"></div>
+              )}
+
+              {dynamicYears.map((y: string) => (
+                <button
+                  key={y}
+                  onClick={() => setActiveYear(y)}
+                  className={`px-5 py-2 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                    activeYear === y 
+                      ? "bg-[#1B2A4A] text-white shadow-md scale-105" 
+                      : "text-gray-400 hover:text-[#1B2A4A] hover:bg-gray-50"
+                  }`}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+
+            {/* Indikator visual memudar di kanan agar user tahu ini bisa di-slide */}
+            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent pointer-events-none z-10 rounded-r-xl"></div>
           </div>
         </div>
 
-        {/* 4 KARTU STATISTIK TAHUNAN */}
+        {/* 4 KARTU STATISTIK TAHUNAN (Tanpa prop delta) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-4">
-          <StatCardItem isLoading={loading} icon={<Activity size={18} className="text-rose-500" />} iconBg="bg-rose-50" label={`Total Gempa (${activeYear})`} value={stat.total.toLocaleString()} delta={stat.totalDelta} />
-          <StatCardItem isLoading={loading} icon={<AlertTriangle size={18} className="text-orange-500" />} iconBg="bg-orange-50" label={`Gempa M ≥ 5.0 (${activeYear})`} value={stat.bigQuakes} delta={stat.bigQuakesDelta} />
-          <StatCardItem isLoading={loading} icon={<Waves size={18} className="text-blue-500" />} iconBg="bg-blue-50" label={`Rata-rata Magnitudo (${activeYear})`} value={stat.avgMagnitude} delta={stat.avgMagDelta} />
-          <StatCardItem isLoading={loading} icon={<MapPin size={18} className="text-teal-500" />} iconBg="bg-teal-50" label={`Wilayah Terdampak (${activeYear})`} value={stat.affectedAreas} delta={stat.affectedAreasDelta} />
+          <StatCardItem isLoading={loading} icon={<Activity size={18} className="text-rose-500" />} iconBg="bg-rose-50" label={`Total Gempa (${activeYear})`} value={stat.total.toLocaleString()} />
+          <StatCardItem isLoading={loading} icon={<AlertTriangle size={18} className="text-orange-500" />} iconBg="bg-orange-50" label={`Gempa M ≥ 5.0 (${activeYear})`} value={stat.bigQuakes} />
+          <StatCardItem isLoading={loading} icon={<Waves size={18} className="text-blue-500" />} iconBg="bg-blue-50" label={`Rata-rata Magnitudo (${activeYear})`} value={stat.avgMagnitude} />
+          <StatCardItem isLoading={loading} icon={<MapPin size={18} className="text-teal-500" />} iconBg="bg-teal-50" label={`Wilayah Terdampak (${activeYear})`} value={stat.affectedAreas} />
         </div>
 
         {/* HEATMAP & HOTSPOT TAHUNAN */}

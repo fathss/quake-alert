@@ -199,12 +199,12 @@ export default function Notification() {
   const mediumCount = alerts.filter((alert) => alert.severity === "medium").length;
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pt-20 md:pt-8 pb-20 md:pb-12 min-h-screen">
+    <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pt-10 md:pt-8 pb-20 md:pb-12 min-h-screen">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">Pusat Peringatan</h1>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-          <div className="flex gap-2 bg-slate-100 p-1.5 rounded-lg overflow-x-auto w-full sm:w-auto relative">
+          <div className="flex gap-2 bg-slate-100 p-1.5 rounded-lg overflow-x-auto w-fit mx-auto sm:w-auto relative">
             {loading && <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping"></div>}
             
             {["Semua", "Kritis", "Tinggi"].map((label, idx) => {

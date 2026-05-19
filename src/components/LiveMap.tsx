@@ -179,7 +179,7 @@ export default function LiveMap() {
         const eTime = new Date(endDate).setHours(23, 59, 59, 999);
         matchTime = pastTime >= sTime && pastTime <= eTime;
       } else {
-        matchTime = true;
+        matchTime = false;
       }
     } else {
       matchTime = diffInHours <= timeLimit;

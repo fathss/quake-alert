@@ -24,7 +24,7 @@ export default function Sidebar() {
       {/* 1. SIDEBAR DESKTOP (Hanya muncul di md ke atas)           */}
       {/* ========================================================= */}
       <nav
-        className={`fixed left-0 bottom-0 top-0 z-[100] hidden md:flex flex-col overflow-hidden transition-all duration-300 ease-out ${
+        className={`fixed left-0 bottom-0 top-0 z-[100] hidden md:flex flex-col overflow-hidden transition-[width] duration-300 ease-out ${
           isMapPage
             ? collapsed
               ? "w-24 bg-transparent shadow-none pointer-events-none"
