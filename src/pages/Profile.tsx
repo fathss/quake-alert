@@ -1,23 +1,67 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import toast, { Toaster } from 'react-hot-toast';
 import { LogIn } from "lucide-react";
 import ProfileData from "../components/profile/ProfileData";
+import ChangesBar from "../components/profile/ChangesBar";
 import ProfileReachCenter from "../components/profile/ProfileReachCenter";
 import ProfileNotificationParams from "../components/profile/ProfileNotifcationReach";
 import ProfileLogout from "../components/profile/ProfileLogout";
+import ProfileModal from "../components/ProfileModal";
 
 interface ProfileDataType {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
 }
 
-const mockProfileData: ProfileDataType = {
-  firstName: "Hendrik",
-  lastName: "Kusuma",
-  email: "h.kusuma@seismicguard.gov",
-  password: "••••••••••",
+interface UserInformationResponse {
+  lat: number;
+  lng: number;
+  radiusKm: number;
+}
+
+interface UpdateUserRequest {
+  name: string;
+  lat: number;
+  lng: number;
+  radiusKm: number;
+}
+
+interface SavedProfileSnapshot {
+  profileData: ProfileDataType;
+  location: {
+    latitude: number;
+    longitude: number;
+  };
+  radius: number;
+}
+
+const defaultLocation = {
+  latitude: -6.2088,
+  longitude: 106.8456,
+};
+
+const createProfileState = (firstName = "", lastName = "", email = "") => ({
+  firstName,
+  lastName,
+  email,
+});
+
+const splitDisplayName = (displayName: string) => {
+  const [firstName = '', ...rest] = displayName.trim().split(/\s+/);
+  return {
+    firstName: firstName || displayName,
+    lastName: rest.join(' '),
+  };
+};
+
+const buildDisplayName = (name: string | undefined, email: string) => {
+  return (
+    name?.trim() ||
+    localStorage.getItem('quake_user_name')?.trim() ||
+    email.split('@')[0].replace(/[._-]+/g, ' ')
+  );
 };
 
 export default function Profile() {
@@ -29,7 +73,9 @@ export default function Profile() {
   // =================================================================
   // STATE PROFILE
   // =================================================================
-  const [profileData, setProfileData] = useState<ProfileDataType>(mockProfileData);
+  const [profileData, setProfileData] = useState<ProfileDataType>(createProfileState());
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'login' | 'register'>('register');
   const [radius, setRadius] = useState(250);
   const [magnitude, setMagnitude] = useState("4.0");
   const [channels, setChannels] = useState({
@@ -38,18 +84,105 @@ export default function Profile() {
   });
 
   const [location, setLocation] = useState({
-    latitude: -6.2088, // Default Jakarta
-    longitude: 106.8456,
+    latitude: defaultLocation.latitude, // Default Jakarta
+    longitude: defaultLocation.longitude,
   });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedProfileSnapshot>({
+    profileData: createProfileState(),
+    location: defaultLocation,
+    radius: 250,
+  });
+
+  const syncLoggedInUser = async (email: string, name?: string) => {
+    const displayName = buildDisplayName(name, email);
+    const nameParts = splitDisplayName(displayName);
+
+    localStorage.setItem('quake_user_name', displayName);
+    localStorage.setItem('quake_user_email', email);
+
+    const syncedProfile = createProfileState(nameParts.firstName, nameParts.lastName, email);
+
+    setProfileData(syncedProfile);
+    setSavedSnapshot({
+      profileData: syncedProfile,
+      location: defaultLocation,
+      radius: 250,
+    });
+    setIsLoggedIn(true);
+
+    try {
+      const response = await axios.get<UserInformationResponse>(`http://localhost:5100/api/users/${encodeURIComponent(email)}`);
+
+      const syncedLocation = {
+        latitude: response.data.lat,
+        longitude: response.data.lng,
+      };
+
+      setLocation(syncedLocation);
+      setRadius(response.data.radiusKm);
+      setSavedSnapshot({
+        profileData: syncedProfile,
+        location: syncedLocation,
+        radius: response.data.radiusKm,
+      });
+    } catch (error) {
+      console.error('Gagal memuat data pengguna dari backend.', error);
+      toast.error('Gagal memuat data pengguna dari backend.');
+    }
+  };
+
+  useEffect(() => {
+    const syncUserFromStorage = () => {
+      const savedName = localStorage.getItem('quake_user_name');
+      const savedEmail = localStorage.getItem('quake_user_email');
+
+      if (savedEmail) {
+        void syncLoggedInUser(savedEmail, savedName ?? undefined);
+      }
+    };
+
+    syncUserFromStorage();
+  }, []);
 
   // =================================================================
   // HANDLERS
   // =================================================================
-  const handleUpdateProfile = (data: {
-    firstName: string;
-    lastName: string;
-  }) => {
-    setProfileData({ ...profileData, ...data });
+  const handleSaveChanges = async () => {
+    if (!isLoggedIn || !profileData.email) return;
+
+    const payload: UpdateUserRequest = {
+      name: `${profileData.firstName} ${profileData.lastName}`.trim(),
+      lat: location.latitude,
+      lng: location.longitude,
+      radiusKm: radius,
+    };
+
+    setIsSavingProfile(true);
+
+    try {
+      await axios.put(`http://localhost:5100/api/users/${encodeURIComponent(profileData.email)}`, payload);
+      localStorage.setItem('quake_user_name', payload.name);
+      localStorage.setItem('quake_user_email', profileData.email);
+
+      setSavedSnapshot({
+        profileData,
+        location,
+        radius,
+      });
+      toast.success("Perubahan berhasil disimpan.");
+    } catch (error) {
+      console.error('Gagal menyimpan perubahan profil.', error);
+      toast.error('Gagal menyimpan perubahan.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleCancelChanges = () => {
+    setProfileData(savedSnapshot.profileData);
+    setLocation(savedSnapshot.location);
+    setRadius(savedSnapshot.radius);
   };
 
   const handleRadiusChange = (value: number) => {
@@ -109,7 +242,9 @@ export default function Profile() {
 
   const handleLogout = () => {
     setIsLoggedIn(false);
-    alert("Berhasil Logout");
+    localStorage.removeItem('quake_user_name');
+    localStorage.removeItem('quake_user_email');
+    toast.success("Berhasil Logout");
   };
 
   return (
@@ -123,8 +258,8 @@ export default function Profile() {
           firstName={profileData.firstName}
           lastName={profileData.lastName}
           email={profileData.email}
-          password={profileData.password}
-          onUpdate={handleUpdateProfile}
+          onFirstNameChange={(value) => setProfileData((prev) => ({ ...prev, firstName: value }))}
+          onLastNameChange={(value) => setProfileData((prev) => ({ ...prev, lastName: value }))}
         />
       ) : (
         <div className="bg-white border border-gray-200 rounded-xl p-6 md:p-8 shadow-sm flex flex-col items-center text-center">
@@ -136,13 +271,21 @@ export default function Profile() {
             Masuk atau daftar untuk mendapatkan notifikasi gempa via Email, menyimpan histori lokasi, dan mengamankan pengaturan Anda.
           </p>
           <div className="flex gap-3 w-full sm:w-auto">
-            <button 
-              onClick={() => setIsLoggedIn(true)} 
+            <button
+              onClick={() => {
+                setModalMode('login');
+                setIsModalOpen(true);
+              }}  
               className="flex-1 sm:flex-none px-6 py-2.5 bg-[#1C2434] text-white font-bold rounded-xl shadow-sm hover:bg-[#2a364f] active:scale-95 transition-all"
             >
               Masuk
             </button>
-            <button className="flex-1 sm:flex-none px-6 py-2.5 bg-white hover:bg-gray-50 text-slate-700 font-bold rounded-xl transition-all border border-gray-200">
+            <button 
+              onClick={() => {
+                setModalMode('register');
+                setIsModalOpen(true);
+              }}
+              className="flex-1 sm:flex-none px-6 py-2.5 bg-white hover:bg-gray-50 text-slate-700 font-bold rounded-xl transition-all border border-gray-200">
               Daftar
             </button>
           </div>
@@ -174,6 +317,35 @@ export default function Profile() {
       {/* ================================================================= */}
       {isLoggedIn && <ProfileLogout onLogout={handleLogout} />}
       
+      {/* ================================================================= */}
+      {/* MODAL LOGIN/REGISTER (Hanya muncul jika klik Masuk/Daftar) */}
+      {/* ================================================================= */}
+      <ProfileModal 
+        key={`${modalMode}-${isModalOpen}`}
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        mode={modalMode}
+        onVerified={(user) => {
+          syncLoggedInUser(user.email, user.name);
+          toast.success('Verifikasi Berhasil! Notifikasi aktif.');
+        }}
+      />
+
+      <ChangesBar
+        hasChanges={
+          isLoggedIn && (
+            profileData.firstName !== savedSnapshot.profileData.firstName ||
+            profileData.lastName !== savedSnapshot.profileData.lastName ||
+            profileData.email !== savedSnapshot.profileData.email ||
+            location.latitude !== savedSnapshot.location.latitude ||
+            location.longitude !== savedSnapshot.location.longitude ||
+            radius !== savedSnapshot.radius
+          )
+        }
+        isSaving={isSavingProfile}
+        onSave={handleSaveChanges}
+        onCancel={handleCancelChanges}
+      />
     </div>
   );
 }

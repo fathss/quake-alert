@@ -1,41 +1,18 @@
-import { useState } from "react";
-
 interface ProfileDataProps {
   firstName: string;
   lastName: string;
   email: string;
-  password: string;
-  onUpdate: (data: { firstName: string; lastName: string }) => void;
+  onFirstNameChange: (value: string) => void;
+  onLastNameChange: (value: string) => void;
 }
 
 export default function ProfileData({
   firstName,
   lastName,
   email,
-  password,
-  onUpdate,
+  onFirstNameChange,
+  onLastNameChange,
 }: ProfileDataProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({ firstName, lastName });
-
-  const handleSave = () => {
-    onUpdate(editData);
-    setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setEditData({ firstName, lastName });
-    setIsEditing(false);
-  };
-
-  const handleInputChange = (
-    field: "firstName" | "lastName",
-    value: string,
-  ) => {
-    setIsEditing(true);
-    setEditData({ ...editData, [field]: value });
-  };
-
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       {/* Section Header */}
@@ -57,8 +34,8 @@ export default function ProfileData({
               </label>
               <input
                 type="text"
-                value={editData.firstName}
-                onChange={(e) => handleInputChange("firstName", e.target.value)}
+                value={firstName}
+                onChange={(e) => onFirstNameChange(e.target.value)}
                 className="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-slate-200"
                 placeholder="Nama depan"
               />
@@ -71,10 +48,10 @@ export default function ProfileData({
               </label>
               <input
                 type="text"
-                value={editData.lastName}
-                onChange={(e) => handleInputChange("lastName", e.target.value)}
+                value={lastName}
+                onChange={(e) => onLastNameChange(e.target.value)}
                 className="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-slate-200"
-                placeholder="Nama belakang"
+                placeholder="-"
               />
             </div>
           </div>
@@ -92,7 +69,7 @@ export default function ProfileData({
             </p>
           </div>
 
-          {/* Password Field */}
+          {/* Password Field
           <div>
             <label className="mb-2 block text-xs font-semibold text-slate-500">
               Kata Sandi
@@ -106,26 +83,8 @@ export default function ProfileData({
                 Ubah Kata Sandi
               </button>
             </div>
-          </div>
+          </div> */}
 
-          {/* Action Buttons */}
-          {isEditing && (
-            <div className="flex gap-3 pt-4">
-              <button
-                onClick={handleSave}
-                className="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-colors sm:flex-none"
-                style={{ backgroundColor: "var(--color-primary)" }}
-              >
-                Simpan Perubahan
-              </button>
-              <button
-                onClick={handleCancel}
-                className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
-              >
-                Batal
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>
