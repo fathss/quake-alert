@@ -1,4 +1,8 @@
-import { Mail, Globe, Lock } from "lucide-react";
+import { Mail, Globe, Lock, ChevronDown } from "lucide-react";
+import { useEffect } from "react";
+import toast from "react-hot-toast";
+import axios from "axios";
+import { useState } from "react";
 
 interface NotificationChannels {
   email: boolean;
@@ -12,8 +16,26 @@ interface ProfileNotificationParamsProps {
   onRadiusChange: (value: number) => void;
   onMagnitudeChange: (value: string) => void;
   onChannelToggle: (channel: "email" | "web") => void;
-  // 👉 TAMBAHKAN PROP INI UNTUK MENERIMA STATUS LOGIN
-  isGuest?: boolean; 
+  isGuest?: boolean;
+}
+
+// 👉 1. Ganti dengan Public Key dari teman Backend-mu nanti!
+const PUBLIC_VAPID_KEY = "BDmEpWTXGAGdgvIpZ78BJ5-_g8vVrHb51yJSG3MEcMfVoXCvew2mMdJLJ98jLJ3V44DixbWvrVb64Qz8qSbuwDM";
+
+// 👉 2. Fungsi helper untuk mengubah VAPID key agar bisa dibaca browser
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding)
+    .replace(/\-/g, '+')
+    .replace(/_/g, '/');
+
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
 }
 
 export default function ProfileNotificationParams({
@@ -23,8 +45,113 @@ export default function ProfileNotificationParams({
   onRadiusChange,
   onMagnitudeChange,
   onChannelToggle,
-  isGuest = false, // Default false agar aman
+  isGuest = false,
 }: ProfileNotificationParamsProps) {
+
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const options = [
+    { value: "3.0", label: "M 3.0+ (Minor)" },
+    { value: "4.0", label: "M 4.0+ (Light)" },
+    { value: "5.0", label: "M 5.0+ (Moderate)" },
+    { value: "6.0", label: "M 6.0+ (Strong)" },
+    { value: "7.0", label: "M 7.0+ (Major)" },
+  ];
+
+  // 👉 FUNGSI AUTO-SYNC: Cek izin setiap kali halaman dimuat
+  useEffect(() => {
+    const checkPermission = async () => {
+      // Jika izin di browser "denied" tapi di UI masih "true" (channels.web), paksa bersihkan
+      if (Notification.permission === 'denied' && channels.web) {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const subscription = await registration.pushManager.getSubscription();
+          
+          if (subscription) {
+            // Hapus dari database karena user memblokir notifikasi
+            await axios.post("http://localhost:5100/api/Notification/unsubscribe", {
+              endpoint: subscription.endpoint
+            });
+            console.log("Auto-cleanup: Izin diblokir browser, token dibersihkan dari DB.");
+          }
+          // Matikan toggle di UI agar sesuai kenyataan
+          onChannelToggle("web");
+        } catch (error) {
+          console.error("Gagal sinkronisasi izin:", error);
+        }
+      }
+    };
+    checkPermission();
+  }, []); // Hanya jalan sekali saat load
+
+  useEffect(() => {
+  if (isDropdownOpen) {
+    document.body.style.overflow = 'hidden';
+  } else {
+    document.body.style.overflow = 'unset';
+  }
+  
+  // Cleanup: Pastikan scroll menyala kembali jika komponen di-unmount
+  return () => { document.body.style.overflow = 'unset'; };
+}, [isDropdownOpen]);
+
+  // 👉 3. Fungsi Utama untuk Mendaftar/Menghapus Push Notification
+  const handleWebPushToggle = async () => {
+    const toastId = toast.loading(channels.web ? "Mematikan notifikasi..." : "Mengaktifkan notifikasi...");
+
+    try {
+      // ==========================================
+      // A. JIKA TOMBOL SEDANG NYALA (PROSES MEMATIKAN)
+      // ==========================================
+      if (channels.web) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+
+        if (subscription) {
+          // 1. Hapus dari browser
+          await subscription.unsubscribe();
+
+          // 2. Beri tahu backend untuk hapus dari Database PostgreSQL
+          await axios.post("http://localhost:5100/api/Notification/unsubscribe", {
+            endpoint: subscription.endpoint
+          });
+        }
+
+        onChannelToggle("web"); // Matikan toggle UI
+        toast.success("Notifikasi web dimatikan.", { id: toastId });
+        return;
+      }
+
+      // ==========================================
+      // B. JIKA TOMBOL SEDANG MATI (PROSES MENYALAKAN)
+      // ==========================================
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error("Browser Anda tidak mendukung notifikasi Web Push.");
+      }
+
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        throw new Error("Izin notifikasi ditolak oleh pengguna.");
+      }
+
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true, 
+        applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
+      });
+
+      // Simpan ke Database PostgreSQL
+      await axios.post("http://localhost:5100/api/Notification/subscribe", subscription);
+      
+      onChannelToggle("web"); // Nyalakan toggle UI
+      toast.success("Notifikasi Web berhasil diaktifkan!", { id: toastId });
+
+    } catch (error: any) {
+      console.error(error);
+      toast.error(error.message || "Gagal memproses notifikasi.", { id: toastId });
+    }
+  };
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       {/* Section Header */}
@@ -75,17 +202,34 @@ export default function ProfileNotificationParams({
             <label className="mb-2 block text-sm font-bold text-slate-900">
               Magnitudo Minimum (M)
             </label>
-            <select
-              value={magnitude}
-              onChange={(e) => onMagnitudeChange(e.target.value)}
-              className="w-full appearance-none rounded-lg bg-slate-100 px-3 py-2.5 pr-8 text-sm text-slate-900 outline-none transition-colors focus:bg-slate-200"
-            >
-              <option value="3.0">M 3.0+ (Minor)</option>
-              <option value="4.0">M 4.0+ (Light)</option>
-              <option value="5.0">M 5.0+ (Moderate)</option>
-              <option value="6.0">M 6.0+ (Strong)</option>
-              <option value="7.0">M 7.0+ (Major)</option>
-            </select>
+            <div className="relative w-full">
+              <button
+                type="button"
+                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                className="w-full flex items-center justify-between bg-slate-100 px-3 py-2.5 text-sm text-slate-900 rounded-lg outline-none transition-all hover:bg-slate-200"
+              >
+                {options.find(o => o.value === magnitude)?.label}
+                {/* Pastikan ChevronDown sudah di-import dari lucide-react */}
+                <ChevronDown size={16} className="text-slate-500" />
+              </button>
+
+              {isDropdownOpen && (
+                <div className="absolute top-full left-0 mt-2 w-full bg-white rounded-lg border border-slate-200 shadow-xl z-50 overflow-hidden">
+                  {options.map((opt) => (
+                    <div
+                      key={opt.value}
+                      onClick={() => {
+                        onMagnitudeChange(opt.value);
+                        setIsDropdownOpen(false);
+                      }}
+                      className="px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors"
+                    >
+                      {opt.label}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -95,9 +239,7 @@ export default function ProfileNotificationParams({
             Saluran Notifikasi
           </h3>
           <div className="space-y-3">
-            {/* ============================================================== */}
-            {/* Email Channel (DIPENGARUHI OLEH isGuest) */}
-            {/* ============================================================== */}
+            {/* Email Channel */}
             <div className={`flex items-center justify-between rounded-lg px-4 py-3 transition-all ${isGuest ? 'bg-slate-50 opacity-70' : 'bg-slate-100'}`}>
               <div className="flex items-center gap-3">
                 <Mail
@@ -109,7 +251,6 @@ export default function ProfileNotificationParams({
                   <span className={`text-sm font-medium ${isGuest ? "text-slate-500" : "text-slate-900"}`}>
                     Email
                   </span>
-                  {/* BADGE BUTUH LOGIN */}
                   {isGuest && (
                     <span className="flex items-center gap-1 bg-orange-100 text-orange-600 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
                       <Lock size={10} /> Login
@@ -121,7 +262,7 @@ export default function ProfileNotificationParams({
                 onClick={() => {
                   if (!isGuest) onChannelToggle("email");
                 }}
-                disabled={isGuest} // Kunci tombol jika Guest
+                disabled={isGuest}
                 className={`relative h-6 w-11 rounded-full transition-colors ${
                   isGuest 
                     ? "bg-slate-200 cursor-not-allowed" 
@@ -143,9 +284,7 @@ export default function ProfileNotificationParams({
               </button>
             </div>
 
-            {/* ============================================================== */}
-            {/* Web Channel (Bisa diakses siapa saja) */}
-            {/* ============================================================== */}
+            {/* Web Channel */}
             <div className="flex items-center justify-between rounded-lg bg-slate-100 px-4 py-3">
               <div className="flex items-center gap-3">
                 <Globe
@@ -158,7 +297,7 @@ export default function ProfileNotificationParams({
                 </span>
               </div>
               <button
-                onClick={() => onChannelToggle("web")}
+                onClick={handleWebPushToggle}
                 className={`relative h-6 w-11 rounded-full transition-colors ${
                   channels.web ? "bg-slate-900" : "bg-slate-300"
                 }`}

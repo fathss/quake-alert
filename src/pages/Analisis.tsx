@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Activity, AlertTriangle, Waves, MapPin, Loader2, Globe2, CalendarDays } from "lucide-react";
 import { MapContainer, TileLayer, CircleMarker } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
+import { useQuakeStore } from "../store/useQuakeStore";
 
 // --- INTERFACES ---
 interface HotspotRow { rank: number; wilayah: string; kejadian: number; level: "Ekstrem" | "Tinggi" | "Sedang" | "Normal"; }
@@ -14,7 +14,7 @@ const LEVEL_STYLE: Record<HotspotRow["level"], string> = {
   Sedang: "bg-yellow-100 text-yellow-700", Normal: "bg-gray-100 text-gray-500",
 };
 
-// KOMPONEN OVERLAY LOADER (Untuk menutupi grafik/peta saat loading)
+// KOMPONEN OVERLAY LOADER
 const CardOverlayLoader = ({ isLoading }: { isLoading: boolean }) => {
   if (!isLoading) return null;
   return (
@@ -28,13 +28,10 @@ const CardOverlayLoader = ({ isLoading }: { isLoading: boolean }) => {
 function StatCardItem({ icon, iconBg, label, value, isLoading }: { icon: React.ReactNode; iconBg: string; label: string; value: string | number; isLoading: boolean; }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col justify-center transition-all hover:shadow-md">
-      
-      {/* Baris Atas: Ikon dan Angka Bersebelahan */}
       <div className="flex items-center gap-3 md:gap-3.5">
         <div className={`w-10 h-10 md:w-11 md:h-11 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
           {icon}
         </div>
-        
         {isLoading ? (
           <div className="h-8 w-16 bg-gray-200 rounded animate-pulse" />
         ) : (
@@ -43,12 +40,9 @@ function StatCardItem({ icon, iconBg, label, value, isLoading }: { icon: React.R
           </p>
         )}
       </div>
-      
-      {/* Baris Bawah: Keterangan / Label */}
       <p className="text-[11px] md:text-xs text-gray-500 font-medium mt-3 md:mt-4 leading-snug line-clamp-2">
         {label}
       </p>
-      
     </div>
   );
 }
@@ -65,6 +59,7 @@ const CustomBarTooltip = ({ active, payload, label }: any) => {
   }
   return null;
 };
+
 const CustomLineTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
     return (
@@ -80,11 +75,22 @@ const CustomLineTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function Analisis() {
-  const navigate = useNavigate();
   const [activeYear, setActiveYear] = useState(new Date().getFullYear().toString()); 
   const [dataAnalitik, setDataAnalitik] = useState<any>(null);
   const [mapData, setMapData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true); // Default true agar skeleton muncul pertama kali
+  const [loading, setLoading] = useState(true);
+
+  // 👉 STATE UNTUK MENCEGAH LAG SAAT SIDEBAR BERGERAK
+  const isSidebarNotOpen = useQuakeStore((state) => state.isSidebarNotOpen);
+  const [isSidebarMoving, setIsSidebarMoving] = useState(false);
+
+  useEffect(() => {
+    setIsSidebarMoving(true);
+    const timer = setTimeout(() => {
+      setIsSidebarMoving(false);
+    }, 300); // Tunda render grafik selama 300ms
+    return () => clearTimeout(timer);
+  }, [isSidebarNotOpen]);
 
   // FETCH DATA
   useEffect(() => {
@@ -105,7 +111,6 @@ export default function Analisis() {
       });
   }, [activeYear]);
 
-  // PENANGANAN DATA KOSONG (Fallback) AGAR REACT TIDAK CRASH SAAT PERTAMA RENDER
   const stat = dataAnalitik?.stat || { total: 0, bigQuakes: 0, avgMagnitude: 0, affectedAreas: 0, totalDelta: 0, bigQuakesDelta: 0, avgMagDelta: 0, affectedAreasDelta: 0 };
   const magSummary = dataAnalitik?.magSummary || { globalAvg: 0, peakMag: 0, peakLocation: "-", peakYear: "-", scaleBelow4: 0, scale4to6: 0, scaleAbove6: 0 };
   const yearlyData = dataAnalitik?.yearlyData || [];
@@ -178,29 +183,37 @@ export default function Analisis() {
 
         {/* GRAFIK HISTORIS (BAR & LINE) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative overflow-hidden min-w-0">
             <CardOverlayLoader isLoading={loading && !dataAnalitik} />
             <div className="mb-4">
               <p className="font-bold text-[#1B2A4A] text-sm">Tren Jumlah Gempa per Tahun</p>
             </div>
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={yearlyData} barCategoryGap="20%">
-                  <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                  <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
-                  <YAxis tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={30} />
-                  <Tooltip content={<CustomBarTooltip />} cursor={{ fill: "rgba(27,42,74,0.04)" }} />
-                  <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {yearlyData.map((entry: any, index: number) => (
-                      <rect key={index} fill={entry.year === activeYear ? "#ef4444" : "#c7d0e0"} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            
+            {/* 👉 PROTEKSI RENDER GRAFIK BAR */}
+            <div className="h-56 w-full mt-2">
+              {isSidebarMoving ? (
+                <div className="w-full h-full bg-slate-50 animate-pulse rounded-xl flex items-center justify-center border border-slate-100">
+                  <span className="text-xs font-bold text-slate-400">Menyesuaikan Layout...</span>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={yearlyData} barCategoryGap="20%">
+                    <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                    <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
+                    <YAxis tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={30} />
+                    <Tooltip content={<CustomBarTooltip />} cursor={{ fill: "rgba(27,42,74,0.04)" }} />
+                    <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                      {yearlyData.map((entry: any, index: number) => (
+                        <rect key={index} fill={entry.year === activeYear ? "#ef4444" : "#c7d0e0"} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 relative overflow-hidden min-w-0">
             <CardOverlayLoader isLoading={loading && !dataAnalitik} />
             <div className="flex items-start justify-between mb-4">
               <div>
@@ -211,17 +224,25 @@ export default function Analisis() {
                 <span className="flex items-center gap-1.5 text-[10px] font-bold text-red-400 uppercase tracking-widest"><span className="w-3 border-t-2 border-red-400 border-dashed" /> Puncak</span>
               </div>
             </div>
+
+            {/* 👉 PROTEKSI RENDER GRAFIK LINE TAHUNAN */}
             <div className="h-56 w-full mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={magYearly}>
-                  <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                  <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
-                  <YAxis tickFormatter={(v) => `M ${v}`} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} domain={['dataMin - 1', 'dataMax + 1']} width={35} />
-                  <Tooltip content={<CustomLineTooltip />} />
-                  <Line type="monotone" dataKey="avg" name="Rata-rata" stroke="#374151" strokeWidth={2.5} dot={{ r: 0 }} activeDot={{ r: 5 }} />
-                  <Line type="monotone" dataKey="peak" name="Puncak" stroke="#ef4444" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 0 }} activeDot={{ r: 5 }} />
-                </LineChart>
-              </ResponsiveContainer>
+              {isSidebarMoving ? (
+                <div className="w-full h-full bg-slate-50 animate-pulse rounded-xl flex items-center justify-center border border-slate-100">
+                  <span className="text-xs font-bold text-slate-400">Menyesuaikan Layout...</span>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={magYearly}>
+                    <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                    <XAxis dataKey="year" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" />
+                    <YAxis tickFormatter={(v) => `M ${v}`} tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} domain={['dataMin - 1', 'dataMax + 1']} width={35} />
+                    <Tooltip content={<CustomLineTooltip />} />
+                    <Line type="monotone" dataKey="avg" name="Rata-rata" stroke="#374151" strokeWidth={2.5} dot={{ r: 0 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="peak" name="Puncak" stroke="#ef4444" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 0 }} activeDot={{ r: 5 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
         </div>
@@ -231,24 +252,17 @@ export default function Analisis() {
       {/* ZONA 2: ANALISIS TAHUNAN (DIPENGARUHI FILTER) */}
       {/* ========================================================= */}
       <div>
-        {/* HEADER ZONA 2 + FILTER TAHUN */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5 border-b border-gray-200 pb-3">
-          
-          {/* TULISAN HEADER - TETAP DI SINI */}
           <div className="flex items-center gap-2.5">
             <CalendarDays className="text-[#1B2A4A]" size={20} />
             <h2 className="text-lg font-bold text-[#1B2A4A]">Analisis Spesifik Tahun</h2>
           </div>
 
-          {/* AREA TOMBOL TAHUN - DENGAN PEMBATAS LEBAR */}
           <div className="relative group">
-            {/* Container utama tombol */}
             <div className="flex items-center gap-1 bg-white border border-gray-200/80 rounded-xl px-1.5 py-1.5 shadow-sm overflow-x-auto flex-nowrap w-full max-w-[300px] sm:max-w-[400px] relative scrollbar-hide">
-              
               {loading && dataAnalitik && (
                 <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping z-20"></div>
               )}
-
               {dynamicYears.map((y: string) => (
                 <button
                   key={y}
@@ -263,13 +277,10 @@ export default function Analisis() {
                 </button>
               ))}
             </div>
-
-            {/* Indikator visual memudar di kanan agar user tahu ini bisa di-slide */}
             <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white to-transparent pointer-events-none z-10 rounded-r-xl"></div>
           </div>
         </div>
 
-        {/* 4 KARTU STATISTIK TAHUNAN (Tanpa prop delta) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-4">
           <StatCardItem isLoading={loading} icon={<Activity size={18} className="text-rose-500" />} iconBg="bg-rose-50" label={`Total Gempa (${activeYear})`} value={stat.total.toLocaleString()} />
           <StatCardItem isLoading={loading} icon={<AlertTriangle size={18} className="text-orange-500" />} iconBg="bg-orange-50" label={`Gempa M ≥ 5.0 (${activeYear})`} value={stat.bigQuakes} />
@@ -279,7 +290,7 @@ export default function Analisis() {
 
         {/* HEATMAP & HOTSPOT TAHUNAN */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 mb-4">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col relative">
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 flex flex-col relative overflow-hidden min-w-0">
             <CardOverlayLoader isLoading={loading} />
             <div className="flex items-start justify-between mb-2">
               <div>
@@ -288,17 +299,26 @@ export default function Analisis() {
               <span className="text-[9px] font-bold tracking-widest text-white bg-red-500 rounded px-2 py-0.5 shadow-sm">HEATMAP</span>
             </div>
             
+            {/* 👉 PROTEKSI RENDER PETA LEAFLET */}
             <div className="mt-2 flex-1 rounded-xl overflow-hidden border border-gray-200 min-h-[250px] relative z-0">
-              <MapContainer center={[-2.5, 118]} zoom={4} zoomControl={true} dragging={true} scrollWheelZoom={true} className="w-full h-full z-0">
-                <TileLayer attribution='&copy; Carto' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
-                {mapData && mapData.map((quake: any) => (
-                  <CircleMarker key={quake.id} center={[quake.lat, quake.lng]} radius={6} pathOptions={{ color: "transparent", fillColor: "#ef4444", fillOpacity: 0.4 }} />
-                ))}
-              </MapContainer>
-              <div className="absolute bottom-3 left-3 z-[1000] bg-white/90 backdrop-blur px-2 py-1.5 rounded-lg shadow-sm border border-gray-100 flex items-center gap-2 pointer-events-none">
-                <div className="w-16 h-2 rounded-full bg-gradient-to-r from-red-500/10 to-red-600"></div>
-                <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider">Kepadatan</span>
-              </div>
+              {isSidebarMoving ? (
+                <div className="w-full h-full bg-slate-50 animate-pulse flex items-center justify-center">
+                   <MapPin className="text-slate-300 w-8 h-8 animate-bounce" />
+                </div>
+              ) : (
+                <>
+                  <MapContainer center={[-2.5, 118]} zoom={4} zoomControl={true} dragging={true} scrollWheelZoom={true} className="w-full h-full z-0 absolute inset-0">
+                    <TileLayer attribution='&copy; Carto' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
+                    {mapData && mapData.map((quake: any) => (
+                      <CircleMarker key={quake.id} center={[quake.lat, quake.lng]} radius={6} pathOptions={{ color: "transparent", fillColor: "#ef4444", fillOpacity: 0.4 }} />
+                    ))}
+                  </MapContainer>
+                  <div className="absolute bottom-3 left-3 z-[1000] bg-white/90 backdrop-blur px-2 py-1.5 rounded-lg shadow-sm border border-gray-100 flex items-center gap-2 pointer-events-none">
+                    <div className="w-16 h-2 rounded-full bg-gradient-to-r from-red-500/10 to-red-600"></div>
+                    <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider">Kepadatan</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -333,7 +353,7 @@ export default function Analisis() {
         </div>
 
         {/* GRAFIK BULANAN (TAHUNAN) */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 relative">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 md:p-5 relative overflow-hidden min-w-0">
           <CardOverlayLoader isLoading={loading} />
           <div className="flex items-start justify-between mb-4">
             <div>
@@ -341,16 +361,24 @@ export default function Analisis() {
             </div>
             <span className="text-[9px] font-bold tracking-widest text-gray-400 border border-gray-200 rounded px-2 py-0.5">LINE</span>
           </div>
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={monthlyData}>
-                <CartesianGrid vertical={false} stroke="#f3f4f6" />
-                <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={35} />
-                <Tooltip content={<CustomLineTooltip />} />
-                <Line type="monotone" dataKey="count" name="Kejadian" stroke="#1B2A4A" strokeWidth={3} dot={{ r: 4, fill: "#fff", stroke: "#1B2A4A", strokeWidth: 2 }} activeDot={{ r: 6, fill: "#ef4444", strokeWidth: 0 }} />
-              </LineChart>
-            </ResponsiveContainer>
+
+          {/* 👉 PROTEKSI RENDER GRAFIK LINE BULANAN */}
+          <div className="h-56 w-full mt-2">
+            {isSidebarMoving ? (
+              <div className="w-full h-full bg-slate-50 animate-pulse rounded-xl flex items-center justify-center border border-slate-100">
+                <span className="text-xs font-bold text-slate-400">Menyesuaikan Layout...</span>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={monthlyData}>
+                  <CartesianGrid vertical={false} stroke="#f3f4f6" />
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: "#9ca3af", fontWeight: 600 }} tickLine={false} axisLine={false} width={35} />
+                  <Tooltip content={<CustomLineTooltip />} />
+                  <Line type="monotone" dataKey="count" name="Kejadian" stroke="#1B2A4A" strokeWidth={3} dot={{ r: 4, fill: "#fff", stroke: "#1B2A4A", strokeWidth: 2 }} activeDot={{ r: 6, fill: "#ef4444", strokeWidth: 0 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 

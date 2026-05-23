@@ -1,17 +1,13 @@
 interface ProfileDataProps {
-  firstName: string;
-  lastName: string;
+  fullName: string; // Diubah dari firstName & lastName
   email: string;
-  onFirstNameChange: (value: string) => void;
-  onLastNameChange: (value: string) => void;
+  onFullNameChange: (value: string) => void; // Update callback
 }
 
 export default function ProfileData({
-  firstName,
-  lastName,
+  fullName,
   email,
-  onFirstNameChange,
-  onLastNameChange,
+  onFullNameChange,
 }: ProfileDataProps) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -23,37 +19,20 @@ export default function ProfileData({
 
       {/* Content */}
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-        {/* Form Fields (Right Side) */}
         <div className="flex-1 space-y-4">
-          {/* Name Row - Two Columns */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Nama Depan */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-slate-500">
-                Nama Depan
-              </label>
-              <input
-                type="text"
-                value={firstName}
-                onChange={(e) => onFirstNameChange(e.target.value)}
-                className="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-slate-200"
-                placeholder="Nama depan"
-              />
-            </div>
-
-            {/* Nama Belakang */}
-            <div>
-              <label className="mb-2 block text-xs font-semibold text-slate-500">
-                Nama Belakang
-              </label>
-              <input
-                type="text"
-                value={lastName}
-                onChange={(e) => onLastNameChange(e.target.value)}
-                className="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-slate-200"
-                placeholder="-"
-              />
-            </div>
+          
+          {/* Nama Lengkap - Satu kolom penuh */}
+          <div>
+            <label className="mb-2 block text-xs font-semibold text-slate-500">
+              Nama Lengkap
+            </label>
+            <input
+              type="text"
+              value={fullName}
+              onChange={(e) => onFullNameChange(e.target.value)}
+              className="w-full rounded-lg bg-slate-100 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:bg-slate-200"
+              placeholder="Masukkan nama lengkap"
+            />
           </div>
 
           {/* Email Field */}
@@ -69,13 +48,13 @@ export default function ProfileData({
             </p>
           </div>
 
-          {/* Password Field
-          <div>
+          {/* Password Field tetap dikomen */}
+          {/* <div>
             <label className="mb-2 block text-xs font-semibold text-slate-500">
               Kata Sandi
             </label>
             <div className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2.5">
-              <span className="text-sm text-slate-500">{password}</span>
+              <span className="text-sm text-slate-500">••••••••</span>
               <button
                 className="text-xs font-semibold transition-colors"
                 style={{ color: "var(--color-primary)" }}
@@ -83,7 +62,8 @@ export default function ProfileData({
                 Ubah Kata Sandi
               </button>
             </div>
-          </div> */}
+          </div> 
+          */}
 
         </div>
       </div>

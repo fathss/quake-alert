@@ -201,19 +201,22 @@ export default function Notification() {
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6 md:p-8 pt-10 md:pt-8 pb-20 md:pb-12 min-h-screen">
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">Pusat Peringatan</h1>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-black text-[#1C2434] tracking-tight">Pusat Peringatan</h1>
+        </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-          <div className="flex gap-2 bg-slate-100 p-1.5 rounded-lg overflow-x-auto w-fit mx-auto sm:w-auto relative">
-            {loading && <div className="absolute top-1 right-2 w-2 h-2 rounded-full bg-blue-500 animate-ping"></div>}
-            
+        {/* Control Bar: Filter dan Aksi dalam satu kesatuan */}
+        <div className="bg-white p-2 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          
+          {/* Filter */}
+          <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-full md:w-fit">
             {["Semua", "Kritis", "Tinggi"].map((label, idx) => {
               const filterValue = idx === 0 ? "all" : idx === 1 ? "critical" : "high";
               return (
                 <button
                   key={idx}
                   onClick={() => setActiveFilter(filterValue)}
-                  className={`px-4 py-1.5 rounded-md text-xs md:text-sm transition-all whitespace-nowrap shrink-0 ${
+                  className={`flex-1 md:flex-none px-6 py-2 rounded-lg text-sm transition-all duration-200 ${
                     activeFilter === filterValue
                       ? "bg-white shadow-sm font-bold text-slate-900"
                       : "text-slate-500 hover:text-slate-800 font-medium"
@@ -225,12 +228,13 @@ export default function Notification() {
             })}
           </div>
 
+          {/* Aksi "Tandai dibaca" yang lebih menonjol */}
           <button
             onClick={handleMarkAllRead}
-            className="flex items-center justify-center gap-1.5 text-xs md:text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100 px-3 py-2 rounded-lg transition-colors w-full sm:w-auto"
+            className="flex items-center justify-center gap-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 px-4 py-2 rounded-xl transition-all"
           >
             <Check size={16} />
-            <span>Tandai semua telah dibaca</span>
+            <span>Tandai Semua Dibaca</span>
           </button>
         </div>
       </div>

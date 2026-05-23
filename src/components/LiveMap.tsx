@@ -84,7 +84,7 @@ export default function LiveMap() {
   const [latestQuake, setLatestQuake] = useState<QuakeData | null>(null);
   const [isLatestQuakeOpen, setIsLatestQuakeOpen] = useState(false);
   const [isStatsOpen, setIsStatsOpen] = useState(window.innerWidth > 768);
-  const [isLoggedIn] = useState(false);
+  const isLoggedIn = !!localStorage.getItem("token");
   const { minMag, timeLimit, startDate, endDate } = useQuakeStore();
   const mapRef = useRef<L.Map | null>(null);
 
@@ -120,6 +120,13 @@ export default function LiveMap() {
     const diffHour = Math.floor(diffMin / 60);
     if (diffHour < 24) return `${diffHour} jam lalu`;
     return `${Math.floor(diffHour / 24)} hari lalu`;
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("quake_user_name");
+    localStorage.removeItem("quake_user_email");
+    window.location.reload(); // Refresh untuk kembali ke mode tamu
   };
 
   // 4. FETCH DATA NAVBAR (Pop-up Notifikasi)
@@ -410,8 +417,12 @@ export default function LiveMap() {
                   // ==========================================
                   <>
                     <div className="px-4 py-3 border-b border-gray-50 bg-gray-50/50">
-                      <p className="text-xs font-bold text-[#1C2434]">Hendrik Kusuma</p>
-                      <p className="text-[10px] text-gray-500 truncate">h.kusuma@seismicguard.gov</p>
+                      <p className="text-xs font-bold text-[#1C2434]">
+                        {localStorage.getItem("quake_user_name") || "Pengguna"}
+                      </p>
+                      <p className="text-[10px] text-gray-500 truncate">
+                        {localStorage.getItem("quake_user_email") || "user@email.com"}
+                      </p>
                     </div>
                     <button onClick={() => navigate("/profil")} className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                       <User size={16} className="text-gray-400" /> Profil Saya
@@ -420,7 +431,7 @@ export default function LiveMap() {
                       <Settings size={16} className="text-gray-400" /> Pengaturan
                     </button>
                     <div className="h-px w-full bg-gray-100"></div>
-                    <button className="flex w-full items-center gap-3 px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
+                    <button onClick={handleLogout} className="flex w-full items-center gap-3 px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors">
                       <LogOut size={16} className="text-red-500" /> Keluar
                     </button>
                   </>

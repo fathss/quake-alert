@@ -10,8 +10,7 @@ import ProfileLogout from "../components/profile/ProfileLogout";
 import ProfileModal from "../components/ProfileModal";
 
 interface ProfileDataType {
-  firstName: string;
-  lastName: string;
+  fullName: string;
   email: string;
 }
 
@@ -42,27 +41,10 @@ const defaultLocation = {
   longitude: 106.8456,
 };
 
-const createProfileState = (firstName = "", lastName = "", email = "") => ({
-  firstName,
-  lastName,
+const createProfileState = (fullName = "", email = "") => ({
+  fullName,
   email,
 });
-
-const splitDisplayName = (displayName: string) => {
-  const [firstName = '', ...rest] = displayName.trim().split(/\s+/);
-  return {
-    firstName: firstName || displayName,
-    lastName: rest.join(' '),
-  };
-};
-
-const buildDisplayName = (name: string | undefined, email: string) => {
-  return (
-    name?.trim() ||
-    localStorage.getItem('quake_user_name')?.trim() ||
-    email.split('@')[0].replace(/[._-]+/g, ' ')
-  );
-};
 
 export default function Profile() {
   // =================================================================
@@ -80,7 +62,7 @@ export default function Profile() {
   const [magnitude, setMagnitude] = useState("4.0");
   const [channels, setChannels] = useState({
     email: true,
-    web: true,
+    web: false,
   });
 
   const [location, setLocation] = useState({
@@ -95,13 +77,13 @@ export default function Profile() {
   });
 
   const syncLoggedInUser = async (email: string, name?: string) => {
-    const displayName = buildDisplayName(name, email);
-    const nameParts = splitDisplayName(displayName);
+    const displayName = name?.trim() || localStorage.getItem('quake_user_name') || email.split('@')[0];
 
     localStorage.setItem('quake_user_name', displayName);
     localStorage.setItem('quake_user_email', email);
 
-    const syncedProfile = createProfileState(nameParts.firstName, nameParts.lastName, email);
+    // Langsung masukkan displayName, tidak perlu dipecah lagi
+    const syncedProfile = createProfileState(displayName, email); 
 
     setProfileData(syncedProfile);
     setSavedSnapshot({
@@ -152,11 +134,11 @@ export default function Profile() {
     if (!isLoggedIn || !profileData.email) return;
 
     const payload: UpdateUserRequest = {
-      name: `${profileData.firstName} ${profileData.lastName}`.trim(),
-      lat: location.latitude,
-      lng: location.longitude,
-      radiusKm: radius,
-    };
+    name: profileData.fullName.trim(), // Sesuai dengan model User.Name di C#
+    lat: location.latitude,
+    lng: location.longitude,
+    radiusKm: radius,
+  };
 
     setIsSavingProfile(true);
 
@@ -250,16 +232,19 @@ export default function Profile() {
   return (
     <div className="mx-auto max-w-3xl p-4 sm:p-6 md:p-8 space-y-6 pt-4 md:pt-8 pb-24 md:pb-8">
       <Toaster position="top-right" reverseOrder={false} />
+      <div className="mb-8 border-b border-slate-200 pb-6">
+        <h1 className="text-2xl md:text-3xl font-black text-[#1C2434] tracking-tight">
+          Profil & Setting
+        </h1>
+      </div>
       {/* ================================================================= */}
       {/* ZONA AKUN (Hanya muncul jika Login, jika tidak muncul Banner) */}
       {/* ================================================================= */}
       {isLoggedIn ? (
         <ProfileData
-          firstName={profileData.firstName}
-          lastName={profileData.lastName}
+          fullName={profileData.fullName}
           email={profileData.email}
-          onFirstNameChange={(value) => setProfileData((prev) => ({ ...prev, firstName: value }))}
-          onLastNameChange={(value) => setProfileData((prev) => ({ ...prev, lastName: value }))}
+          onFullNameChange={(value) => setProfileData((prev) => ({ ...prev, fullName: value }))}
         />
       ) : (
         <div className="bg-white border border-gray-200 rounded-xl p-6 md:p-8 shadow-sm flex flex-col items-center text-center">
@@ -334,8 +319,7 @@ export default function Profile() {
       <ChangesBar
         hasChanges={
           isLoggedIn && (
-            profileData.firstName !== savedSnapshot.profileData.firstName ||
-            profileData.lastName !== savedSnapshot.profileData.lastName ||
+            profileData.fullName !== savedSnapshot.profileData.fullName ||
             profileData.email !== savedSnapshot.profileData.email ||
             location.latitude !== savedSnapshot.location.latitude ||
             location.longitude !== savedSnapshot.location.longitude ||
