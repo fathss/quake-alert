@@ -10,6 +10,10 @@ interface OtpModalSectionProps {
 	onVerify: () => void;
 	onBack: () => void;
 	canVerify: boolean;
+	canResend: boolean;
+	remainingSeconds: number;
+	onResend: () => void;
+	isResending: boolean;
 }
 
 export default function OtpModalSection({
@@ -22,6 +26,10 @@ export default function OtpModalSection({
 	onVerify,
 	onBack,
 	canVerify,
+ canResend,
+ remainingSeconds,
+ onResend,
+ isResending,
 }: OtpModalSectionProps) {
 	return (
 		<div className="flex flex-col gap-6 text-center">
@@ -56,6 +64,21 @@ export default function OtpModalSection({
 			>
 				Verifikasi
 			</button>
+
+			<div className="text-sm text-gray-600">
+				{canResend ? (
+					<span>
+						Tidak menerima kode?{' '}
+						<button onClick={onResend} disabled={isResending} className="underline text-navy">
+							{isResending ? 'Mengirim...' : 'Kirim ulang'}
+						</button>
+					</span>
+				) : (
+					
+					<span>Kirim ulang dalam {remainingSeconds} detik.</span>
+				)}
+			</div>
+
 			<button
 				onClick={onBack}
 				className="text-sm text-gray-500 hover:text-navy underline"

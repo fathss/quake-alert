@@ -17,6 +17,9 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
   const [otpArray, setOtpArray] = useState<string[]>(Array(6).fill(''));
   const [loadingLoc, setLoadingLoc] = useState<boolean>(false);
   const [isRequestingOtp, setIsRequestingOtp] = useState<boolean>(false);
+  const [canResend, setCanResend] = useState<boolean>(true);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+  const [isResending, setIsResending] = useState<boolean>(false);
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -29,6 +32,55 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
       }, 50);
     }
   }, [step]);
+
+  // timer ref for countdown
+  const timerRef = useRef<number | null>(null);
+
+  // when entering OTP step, query resend-status to initialize countdown
+  useEffect(() => {
+    if (step !== 2) {
+      if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+      return;
+    }
+
+    const fetchStatus = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend-status`);
+        const data = res.data;
+        const rem = data.remainingSeconds ?? 0;
+        setRemainingSeconds(rem);
+        setCanResend(Boolean(data.canResend));
+
+        if (rem > 0) {
+          setCanResend(false);
+          // start countdown
+          timerRef.current = window.setInterval(() => {
+            setRemainingSeconds(prev => {
+              if (prev <= 1) {
+                if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+                setCanResend(true);
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+        } else {
+          setCanResend(true);
+        }
+      } catch (err) {
+        console.error('failed to fetch resend status', err);
+        // default: allow resend
+        setCanResend(true);
+        setRemainingSeconds(0);
+      }
+    };
+
+    fetchStatus();
+
+    return () => {
+      if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+    };
+  }, [step, formData.email]);
 
   const getLocation = () => {
     setLoadingLoc(true);
@@ -90,12 +142,52 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
         otp: combinedOtp 
       });
       
-      if (res.data.success) {
+      if (res.data?.success) {
+        toast.success(res.data.message || 'Verifikasi berhasil');
         onVerified({ name: isLoginMode ? undefined : formData.name, email: formData.email });
         handleClose();
+      } else {
+        toast.error(res.data?.message || 'OTP salah atau kadaluarsa');
       }
     } catch {
       toast.error('OTP salah atau kadaluarsa!');
+    }
+  };
+
+  const handleResend = async () => {
+    if (!canResend || isResending) return;
+    setIsResending(true);
+    try {
+      await axios.post(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend`, { state: mode });
+      toast.success('OTP telah dikirim ulang.');
+
+      // refresh status
+      const res = await axios.get(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend-status`);
+      const rem = res.data.remainingSeconds ?? 0;
+      setRemainingSeconds(rem);
+      setCanResend(Boolean(res.data.canResend));
+
+      if (rem > 0) {
+        setCanResend(false);
+        if (timerRef.current) { window.clearInterval(timerRef.current); }
+        timerRef.current = window.setInterval(() => {
+          setRemainingSeconds(prev => {
+            if (prev <= 1) {
+              if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+              setCanResend(true);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
+      } else {
+        setCanResend(true);
+      }
+    } catch (err) {
+      console.error('resend failed', err);
+      toast.error('Gagal mengirim ulang OTP.');
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -244,6 +336,10 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
                   setStep(1);
                 }}
                 canVerify={otpArray.join('').length === 6}
+                canResend={canResend}
+                remainingSeconds={remainingSeconds}
+                onResend={handleResend}
+                isResending={isResending}
               />
           )}
         </div>
