@@ -61,6 +61,42 @@ function MapBoundsController({
   return null;
 }
 
+const readStoredUserLocation = (): UserLocation | null => {
+  if (typeof window === "undefined") return null;
+
+  const lat = window.localStorage.getItem("quake_user_lat");
+  const lng = window.localStorage.getItem("quake_user_lng");
+
+  if (!lat || !lng) return null;
+
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+
+  if (Number.isNaN(latitude) || Number.isNaN(longitude)) return null;
+
+  return { latitude, longitude };
+};
+
+const calculateDistanceKm = (
+  startLatitude: number,
+  startLongitude: number,
+  endLatitude: number,
+  endLongitude: number,
+) => {
+  const earthRadiusKm = 6371;
+  const latitudeDistance = ((endLatitude - startLatitude) * Math.PI) / 180;
+  const longitudeDistance = ((endLongitude - startLongitude) * Math.PI) / 180;
+
+  const a =
+    Math.sin(latitudeDistance / 2) * Math.sin(latitudeDistance / 2) +
+    Math.cos((startLatitude * Math.PI) / 180) *
+      Math.cos((endLatitude * Math.PI) / 180) *
+      Math.sin(longitudeDistance / 2) *
+      Math.sin(longitudeDistance / 2);
+
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 const defaultDetail: SeismicDetail = {
   magnitude: 7.2,
   statusText: "Sangat Kuat (Kritis)",
@@ -128,9 +164,20 @@ export default function NotificationDetailModal({
   const styles = levelStyles[level];
   const coordinates = `${detail.latitude.toFixed(4)}, ${detail.longitude.toFixed(4)}`;
   const quakePosition: [number, number] = [detail.latitude, detail.longitude];
-  const userPosition = userLocation
-    ? ([userLocation.latitude, userLocation.longitude] as [number, number])
+  const resolvedUserLocation = userLocation ?? readStoredUserLocation();
+  const userPosition = resolvedUserLocation
+    ? ([resolvedUserLocation.latitude, resolvedUserLocation.longitude] as [number, number])
     : null;
+  const distanceFromUser = resolvedUserLocation
+    ? Math.round(
+        calculateDistanceKm(
+          resolvedUserLocation.latitude,
+          resolvedUserLocation.longitude,
+          detail.latitude,
+          detail.longitude,
+        ),
+      )
+    : detail.distanceFromUser;
   const rippleIcon = L.divIcon({
     html: '<div class="custom-ripple-icon"><span class="ripple-ring"></span><span class="ripple-center"></span></div>',
     className: "",
@@ -249,7 +296,7 @@ export default function NotificationDetailModal({
                       className="distance-tooltip"
                       opacity={1}
                     >
-                      {detail.distanceFromUser} km
+                      {distanceFromUser} km
                     </Tooltip>
                   </Polyline>
                 ) : null}

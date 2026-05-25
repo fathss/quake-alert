@@ -23,11 +23,6 @@ interface AlertData {
   distanceFromUser?: number;
 }
 
-const mockUserLocation = {
-  latitude: -6.2088,
-  longitude: 106.8456,
-};
-
 type MagnitudeTone = "critical" | "high" | "medium";
 
 const magnitudeToneStyles: Record<MagnitudeTone, { accent: string; unreadBg: string; unreadBorder: string; badgeBg: string; badgeText: string; shadow: string; }> = {
@@ -283,7 +278,6 @@ export default function Notification() {
         onClose={() => setSelectedAlert(null)}
         level={selectedAlert ? getModalLevel(selectedAlert.severity) : "danger"}
         detail={selectedAlert ? mapAlertToDetail(selectedAlert) : undefined}
-        userLocation={mockUserLocation}
       />
     </div>
   );

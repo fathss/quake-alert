@@ -76,11 +76,16 @@ export default function Profile() {
     radius: 250,
   });
 
-  const syncLoggedInUser = async (email: string, name?: string) => {
+  const syncLoggedInUser = async (email: string, name?: string, lat?: number, lng?: number) => {
     const displayName = name?.trim() || localStorage.getItem('quake_user_name') || email.split('@')[0];
 
     localStorage.setItem('quake_user_name', displayName);
     localStorage.setItem('quake_user_email', email);
+
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      localStorage.setItem('quake_user_lat', lat.toString());
+      localStorage.setItem('quake_user_lng', lng.toString());
+    }
 
     // Langsung masukkan displayName, tidak perlu dipecah lagi
     const syncedProfile = createProfileState(displayName, email); 
@@ -88,7 +93,10 @@ export default function Profile() {
     setProfileData(syncedProfile);
     setSavedSnapshot({
       profileData: syncedProfile,
-      location: defaultLocation,
+      location:
+        typeof lat === 'number' && typeof lng === 'number'
+          ? { latitude: lat, longitude: lng }
+          : defaultLocation,
       radius: 250,
     });
     setIsLoggedIn(true);
@@ -100,6 +108,9 @@ export default function Profile() {
         latitude: response.data.lat,
         longitude: response.data.lng,
       };
+
+      localStorage.setItem('quake_user_lat', String(syncedLocation.latitude));
+      localStorage.setItem('quake_user_lng', String(syncedLocation.longitude));
 
       setLocation(syncedLocation);
       setRadius(response.data.radiusKm);
@@ -146,6 +157,8 @@ export default function Profile() {
       await axios.put(`http://localhost:5100/api/users/${encodeURIComponent(profileData.email)}`, payload);
       localStorage.setItem('quake_user_name', payload.name);
       localStorage.setItem('quake_user_email', profileData.email);
+      localStorage.setItem('quake_user_lat', String(location.latitude));
+      localStorage.setItem('quake_user_lng', String(location.longitude));
 
       setSavedSnapshot({
         profileData,
@@ -226,6 +239,8 @@ export default function Profile() {
     setIsLoggedIn(false);
     localStorage.removeItem('quake_user_name');
     localStorage.removeItem('quake_user_email');
+    localStorage.removeItem('quake_user_lat');
+    localStorage.removeItem('quake_user_lng');
     toast.success("Berhasil Logout");
   };
 
@@ -311,7 +326,7 @@ export default function Profile() {
         onClose={() => setIsModalOpen(false)} 
         mode={modalMode}
         onVerified={(user) => {
-          syncLoggedInUser(user.email, user.name);
+          syncLoggedInUser(user.email, user.name, user.lat, user.lng);
           toast.success('Verifikasi Berhasil! Notifikasi aktif.');
         }}
       />

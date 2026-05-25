@@ -8,7 +8,7 @@ interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   mode: 'login' | 'register';
-  onVerified: (user: { name?: string; email: string }) => void;
+  onVerified: (user: { name?: string; email: string; lat?: number; lng?: number }) => void;
 }
 
 export default function ProfileModal({ isOpen, onClose, mode, onVerified }: ProfileModalProps) {
@@ -144,7 +144,12 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
       
       if (res.data?.success) {
         toast.success(res.data.message || 'Verifikasi berhasil');
-        onVerified({ name: isLoginMode ? undefined : formData.name, email: formData.email });
+        onVerified({
+          name: isLoginMode ? undefined : formData.name,
+          email: formData.email,
+          lat: typeof res.data.lat === 'number' ? res.data.lat : undefined,
+          lng: typeof res.data.lng === 'number' ? res.data.lng : undefined,
+        });
         handleClose();
       } else {
         toast.error(res.data?.message || 'OTP salah atau kadaluarsa');
