@@ -71,9 +71,12 @@ export default function Sidebar() {
       </nav>
 
       {/* ========================================================= */}
-      {/* 2. BOTTOM NAVIGATION MOBILE (Tidak diubah)                */}
+      {/* 2. BOTTOM NAVIGATION MOBILE (Hanya muncul di bawah md)    */}
       {/* ========================================================= */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-xl border-t border-gray-100 px-4 pb-safe-offset-2 pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-3xl">
+      <div 
+        className="md:hidden fixed bottom-0 left-0 right-0 z-[100] bg-white/80 backdrop-blur-xl border-t border-gray-100 px-4 pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] rounded-t-3xl"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }} 
+      >
         <div className="flex justify-around items-center gap-1">
           <button onClick={() => navigate("/")} className={`flex flex-col items-center gap-1 px-3 py-1 rounded-2xl transition-all ${isActive("/") ? "text-red-500 scale-110" : "text-gray-400"}`}>
             <Map size={20} strokeWidth={isActive("/") ? 2.5 : 2} />

@@ -475,7 +475,7 @@ export default function LiveMap() {
             <div><h2 className="text-lg font-black text-[#1C2434] leading-none">{maxMag.toFixed(1)}</h2><p className="text-[10px] text-gray-500 font-bold uppercase mt-0.5">Magnitudo Max</p></div>
           </div>
         </div>
-        <button onClick={() => setIsStatsOpen(!isStatsOpen)} className="bg-white/95 backdrop-blur-md border border-gray-200 shadow-md rounded-full px-4 py-2.5 flex items-center gap-2 text-[#1C2434] hover:bg-gray-50 transition-all active:scale-95">
+        <button onClick={() => setIsStatsOpen(!isStatsOpen)} className="bg-white border border-gray-100 shadow-md rounded-full px-4 py-2.5 flex items-center gap-2 text-[#1C2434] hover:bg-gray-50 transition-all active:scale-95">
           <Activity size={16} className="text-red-500" /><span className="text-xs font-bold tracking-wide">Statistik</span>
           {isStatsOpen ? <ChevronDown size={14} className="text-gray-400 ml-1" /> : <ChevronUp size={14} className="text-gray-400 ml-1" />}
         </button>
