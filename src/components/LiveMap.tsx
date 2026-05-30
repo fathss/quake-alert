@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import { MapContainer, TileLayer, Circle, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
-import axios from "axios";
 import { useQuakeStore } from "../store/useQuakeStore";
 import "leaflet/dist/leaflet.css";
 import { Bell, User, Activity, Clock, X, ChevronUp, ChevronDown, LogOut, Settings, ChevronRight, LogIn } from "lucide-react";
 import FilterBar from "./FilterBar";
 import { useNavigate } from "react-router-dom";
+import axios from "../api/axiosConfig";
 
 const sonarStyle = `
   @keyframes pulse-red {
@@ -131,7 +131,7 @@ export default function LiveMap() {
 
   // 4. FETCH DATA NAVBAR (Pop-up Notifikasi)
   useEffect(() => {
-    axios.get("http://localhost:5100/api/earthquake?minMag=0&hours=24")
+    axios.get("/earthquake?minMag=0&hours=24")
       .then((res) => {
         const mappedAlerts = res.data.slice(0, 3).map((q: any) => {
           const isCritical = q.magnitude >= 6.0;
@@ -159,8 +159,8 @@ export default function LiveMap() {
 
   // 5. FETCH DATA MAP UTAMA
   useEffect(() => {
-    const fetchAllQuakes = axios.get(`http://localhost:5100/api/earthquake?minMag=0`);
-    const fetchLatestQuake = axios.get(`http://localhost:5100/api/earthquake/latest`);
+    const fetchAllQuakes = axios.get(`/earthquake?minMag=0`);
+    const fetchLatestQuake = axios.get(`/earthquake/latest`);
 
     Promise.all([fetchAllQuakes, fetchLatestQuake])
       .then(([allRes, latestRes]) => {

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { MapPin, AlertTriangle } from 'lucide-react';
+import axios from "../api/axiosConfig";
 
 export default function QuakeCard() {
     const [latest, setLatest] = useState<any>(null);
 
     useEffect(() => {
-        axios.get('http://localhost:5100/api/earthquake/latest')
+        axios.get('/earthquake/latest')
             .then(res => setLatest(res.data))
             .catch(err => console.error(err));
     }, []);

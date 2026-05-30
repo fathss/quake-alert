@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
 import { Check } from "lucide-react";
 import NotificationDetailModal, { type SeismicDetail } from "../components/notification/NotificationDetailModal";
 import NotificationCard from "../components/notification/NotificationCard";
 import NotificationStatCard from "../components/notification/NotificationStatCard";
 import * as signalR from "@microsoft/signalr";
+import axios from "../api/axiosConfig";
 
 interface AlertData {
   id: number;
@@ -85,7 +85,7 @@ export default function Notification() {
   useEffect(() => {
     setLoading(true);
     
-    axios.get("http://localhost:5100/api/earthquake?minMag=0&hours=24")
+    axios.get("/earthquake?minMag=0&hours=24")
       .then((res) => {
         const mappedAlerts: AlertData[] = res.data.map((q: any) => {
           const isCritical = q.magnitude >= 6.0;

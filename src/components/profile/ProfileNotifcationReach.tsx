@@ -1,8 +1,8 @@
 import { Mail, Globe, Lock, ChevronDown } from "lucide-react";
 import { useEffect } from "react";
 import toast from "react-hot-toast";
-import axios from "axios";
 import { useState } from "react";
+import axios from "../../api/axiosConfig";
 
 interface NotificationChannels {
   email: boolean;
@@ -26,7 +26,7 @@ const PUBLIC_VAPID_KEY = "BDmEpWTXGAGdgvIpZ78BJ5-_g8vVrHb51yJSG3MEcMfVoXCvew2mMd
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding)
-    .replace(/\-/g, '+')
+    .replace(/-/g, '+')
     .replace(/_/g, '/');
 
   const rawData = window.atob(base64);
@@ -68,7 +68,7 @@ export default function ProfileNotificationParams({
           
           if (subscription) {
             // Hapus dari database karena user memblokir notifikasi
-            await axios.post("http://localhost:5100/api/Notification/unsubscribe", {
+            await axios.post("/Notification/unsubscribe", {
               endpoint: subscription.endpoint
             });
             console.log("Auto-cleanup: Izin diblokir browser, token dibersihkan dari DB.");
@@ -81,7 +81,7 @@ export default function ProfileNotificationParams({
       }
     };
     checkPermission();
-  }, []); // Hanya jalan sekali saat load
+  }, [channels.web, onChannelToggle]);
 
   useEffect(() => {
   if (isDropdownOpen) {
@@ -111,7 +111,7 @@ export default function ProfileNotificationParams({
           await subscription.unsubscribe();
 
           // 2. Beri tahu backend untuk hapus dari Database PostgreSQL
-          await axios.post("http://localhost:5100/api/Notification/unsubscribe", {
+          await axios.post("/Notification/unsubscribe", {
             endpoint: subscription.endpoint
           });
         }
@@ -141,14 +141,15 @@ export default function ProfileNotificationParams({
       });
 
       // Simpan ke Database PostgreSQL
-      await axios.post("http://localhost:5100/api/Notification/subscribe", subscription);
+      await axios.post("/Notification/subscribe", subscription);
       
       onChannelToggle("web"); // Nyalakan toggle UI
       toast.success("Notifikasi Web berhasil diaktifkan!", { id: toastId });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(error);
-      toast.error(error.message || "Gagal memproses notifikasi.", { id: toastId });
+      const message = error instanceof Error ? error.message : "Gagal memproses notifikasi.";
+      toast.error(message, { id: toastId });
     }
   };
 

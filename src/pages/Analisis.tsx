@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Activity, AlertTriangle, Waves, MapPin, Loader2, Globe2, CalendarDays } from "lucide-react";
 import { MapContainer, TileLayer, CircleMarker } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { useQuakeStore } from "../store/useQuakeStore";
+import axios from "../api/axiosConfig";
 
 // --- INTERFACES ---
 interface HotspotRow { rank: number; wilayah: string; kejadian: number; level: "Ekstrem" | "Tinggi" | "Sedang" | "Normal"; }
@@ -95,8 +95,8 @@ export default function Analisis() {
   // FETCH DATA
   useEffect(() => {
     setLoading(true);
-    const fetchSummary = axios.get(`http://localhost:5100/api/earthquake/summary?year=${activeYear}`);
-    const fetchMap = axios.get(`http://localhost:5100/api/earthquake?minMag=0&year=${activeYear}`);
+    const fetchSummary = axios.get(`/earthquake/summary?year=${activeYear}`);
+    const fetchMap = axios.get(`/earthquake?minMag=0&year=${activeYear}`);
 
     Promise.all([fetchSummary, fetchMap])
       .then(([summaryRes, mapRes]) => {

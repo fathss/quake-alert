@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import toast, { Toaster } from 'react-hot-toast';
 import { LogIn } from "lucide-react";
 import ProfileData from "../components/profile/ProfileData";
@@ -8,6 +7,7 @@ import ProfileReachCenter from "../components/profile/ProfileReachCenter";
 import ProfileNotificationParams from "../components/profile/ProfileNotifcationReach";
 import ProfileLogout from "../components/profile/ProfileLogout";
 import ProfileModal from "../components/ProfileModal";
+import axios from "../api/axiosConfig";
 
 interface ProfileDataType {
   fullName: string;
@@ -102,7 +102,7 @@ export default function Profile() {
     setIsLoggedIn(true);
 
     try {
-      const response = await axios.get<UserInformationResponse>(`http://localhost:5100/api/users/${encodeURIComponent(email)}`);
+      const response = await axios.get<UserInformationResponse>(`/users/${encodeURIComponent(email)}`);
 
       const syncedLocation = {
         latitude: response.data.lat,
@@ -154,7 +154,7 @@ export default function Profile() {
     setIsSavingProfile(true);
 
     try {
-      await axios.put(`http://localhost:5100/api/users/${encodeURIComponent(profileData.email)}`, payload);
+      await axios.put(`/users/${encodeURIComponent(profileData.email)}`, payload);
       localStorage.setItem('quake_user_name', payload.name);
       localStorage.setItem('quake_user_email', profileData.email);
       localStorage.setItem('quake_user_lat', String(location.latitude));

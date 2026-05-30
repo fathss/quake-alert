@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, type ChangeEvent, type KeyboardEvent, type ClipboardEvent } from 'react';
 import toast from 'react-hot-toast';
-import axios from 'axios';
 import { X, MapPin } from 'lucide-react';
 import OtpModalSection from './OtpModalSection';
+import axios from "../api/axiosConfig";
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -45,7 +45,7 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
 
     const fetchStatus = async () => {
       try {
-        const res = await axios.get(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend-status`);
+        const res = await axios.get(`/users/${encodeURIComponent(formData.email)}/resend-status`);
         const data = res.data;
         const rem = data.remainingSeconds ?? 0;
         setRemainingSeconds(rem);
@@ -108,7 +108,7 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
     setIsRequestingOtp(true);
     try {
       if (isLoginMode) {
-        await axios.post('http://localhost:5100/api/users/login', {
+        await axios.post('/users/login', {
           email: formData.email,
         });
       } else {
@@ -117,7 +117,7 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
           return toast.error('Email dan Lokasi wajib diisi!');
         }
 
-        await axios.post('http://localhost:5100/api/users/register', formData);
+        await axios.post('/users/register', formData);
       }
 
         setStep(2);
@@ -137,7 +137,7 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
     }
 
     try {
-      const res = await axios.post('http://localhost:5100/api/users/verify-otp', { 
+      const res = await axios.post('/users/verify-otp', { 
         email: formData.email, 
         otp: combinedOtp 
       });
@@ -163,11 +163,11 @@ export default function ProfileModal({ isOpen, onClose, mode, onVerified }: Prof
     if (!canResend || isResending) return;
     setIsResending(true);
     try {
-      await axios.post(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend`, { state: mode });
+      await axios.post(`/users/${encodeURIComponent(formData.email)}/resend`, { state: mode });
       toast.success('OTP telah dikirim ulang.');
 
       // refresh status
-      const res = await axios.get(`http://localhost:5100/api/users/${encodeURIComponent(formData.email)}/resend-status`);
+      const res = await axios.get(`/users/${encodeURIComponent(formData.email)}/resend-status`);
       const rem = res.data.remainingSeconds ?? 0;
       setRemainingSeconds(rem);
       setCanResend(Boolean(res.data.canResend));
